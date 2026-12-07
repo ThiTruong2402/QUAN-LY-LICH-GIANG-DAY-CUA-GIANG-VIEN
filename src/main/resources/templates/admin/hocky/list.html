@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Quản lý Học kỳ', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-calendar-alt me-2 text-warning"></i>Quản lý Học kỳ & Năm học</h1>
+        <p class="page-subtitle">Khai báo các học kỳ, thời gian đào tạo và kích hoạt học kỳ hiện tại</p>
+    </div>
+    <button class="btn btn-primary" onclick="openCreateHocKyModal()">
+        <i class="fas fa-plus me-1"></i>Thêm học kỳ mới
+    </button>
+</div>
+
+<!-- Alert info -->
+<div class="card mb-4 bg-light border-0">
+    <div class="card-body py-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="text-warning fs-3"><i class="fas fa-info-circle"></i></div>
+            <div class="small text-muted">
+                <strong>Lưu ý:</strong> Chỉ nên có <span class="badge status-open">Đang mở</span> cho <strong>1 học kỳ duy nhất</strong> tại một thời điểm để hệ thống tính toán giờ chuẩn và phân công giảng dạy cho học kỳ đó chính xác.
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:60px">STT</th>
+                        <th>Tên học kỳ</th>
+                        <th>Năm học</th>
+                        <th>Ngày bắt đầu</th>
+                        <th>Ngày kết thúc</th>
+                        <th>Trạng thái</th>
+                        <th style="width:160px" class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(hocKyList)}">
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>Chưa có dữ liệu học kỳ
+                        </td>
+                    </tr>
+                    <tr th:each="hk, idx : ${hocKyList}" th:classappend="${hk.trangThai == 'DANG_MO'} ? 'table-success bg-opacity-25' : ''">
+                        <td class="text-muted fw-bold" th:text="${idx.count}"></td>
+                        <td>
+                            <div class="fw-bold text-dark fs-6" th:text="${hk.tenHocKy}">Học kỳ 1</div>
+                        </td>
+                        <td><span class="badge bg-secondary" style="font-size:13px;" th:text="${hk.namHoc}">2025-2026</span></td>
+                        <td th:text="${hk.ngayBatDau != null ? #temporals.format(hk.ngayBatDau,'dd/MM/yyyy') : '—'}"></td>
+                        <td th:text="${hk.ngayKetThuc != null ? #temporals.format(hk.ngayKetThuc,'dd/MM/yyyy') : '—'}"></td>
+                        <td>
+                            <span th:if="${hk.trangThai == 'DANG_MO'}" class="badge status-open">
+                                <i class="fas fa-circle text-success me-1" style="font-size:8px"></i>Đang mở
+                            </span>
+                            <span th:if="${hk.trangThai == 'DA_DONG'}" class="badge status-closed">Đã đóng</span>
+                            <span th:if="${hk.trangThai == 'CHUAN_BI'}" class="badge status-preparing">Chuẩn bị</span>
+                        </td>
+                        <td class="text-center">
+                            <a th:if="${hk.trangThai != 'DANG_MO'}"
+                               th:href="@{/admin/hocky/kichhoat/{id}(id=${hk.id})}"
+                               class="btn btn-sm btn-outline-success btn-icon me-1"
+                               title="Đặt làm học kỳ đang mở"
+                               onclick="return confirm('Kích hoạt học kỳ này thành Đang mở?')">
+                                <i class="fas fa-play"></i>
+                            </a>
+                            <button class="btn btn-sm btn-outline-primary btn-icon me-1" title="Chỉnh sửa"
+                                    th:data-id="${hk.id}"
+                                    th:data-ten="${hk.tenHocKy}"
+                                    th:data-nam="${hk.namHoc}"
+                                    th:data-bd="${hk.ngayBatDau}"
+                                    th:data-kt="${hk.ngayKetThuc}"
+                                    th:data-tt="${hk.trangThai}"
+                                    onclick="openEditHocKyModal(this)">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <a th:href="@{/admin/hocky/xoa/{id}(id=${hk.id})}"
+                               class="btn btn-sm btn-outline-danger btn-icon"
+                               title="Xóa học kỳ"
+                               onclick="return confirm('Xác nhận xóa học kỳ này?')">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm/sửa học kỳ -->
+<div class="modal fade" id="hocKyModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form th:action="@{/admin/hocky/luu}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="id" id="hocKyId">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="hocKyModalTitle">
+                        <i class="fas fa-calendar-alt me-2 text-warning"></i>Thêm Học kỳ
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">Tên học kỳ <span class="text-danger">*</span></label>
+                            <input type="text" name="tenHocKy" id="hkTen" class="form-control" placeholder="VD: Học kỳ 1, Học kỳ 2, Học kỳ Hè" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Năm học <span class="text-danger">*</span></label>
+                            <input type="text" name="namHoc" id="hkNam" class="form-control" th:placeholder="'VD: ' + ${currentNamHoc}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Ngày bắt đầu</label>
+                            <input type="date" name="ngayBatDau" id="hkBd" class="form-control">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Ngày kết thúc</label>
+                            <input type="date" name="ngayKetThuc" id="hkKt" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Trạng thái vận hành</label>
+                            <select name="trangThai" id="hkTrangThai" class="form-select">
+                                <option value="CHUAN_BI">Chuẩn bị</option>
+                                <option value="DANG_MO">Đang mở (Học kỳ hiện tại)</option>
+                                <option value="DA_DONG">Đã đóng (Đã kết thúc)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Lưu thông tin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+function openCreateHocKyModal() {
+    document.getElementById('hocKyModalTitle').innerHTML = '<i class="fas fa-calendar-alt me-2 text-warning"></i>Thêm Học kỳ mới';
+    document.getElementById('hocKyId').value = '';
+    document.getElementById('hkTen').value = '';
+    document.getElementById('hkNam').value = /*[[${currentNamHoc}]]*/ '2025-2026';
+    document.getElementById('hkBd').value = '';
+    document.getElementById('hkKt').value = '';
+    document.getElementById('hkTrangThai').value = 'CHUAN_BI';
+    new bootstrap.Modal(document.getElementById('hocKyModal')).show();
+}
+
+function openEditHocKyModal(btn) {
+    document.getElementById('hocKyModalTitle').innerHTML = '<i class="fas fa-edit me-2 text-warning"></i>Chỉnh sửa Học kỳ';
+    document.getElementById('hocKyId').value = btn.getAttribute('data-id');
+    document.getElementById('hkTen').value = btn.getAttribute('data-ten');
+    document.getElementById('hkNam').value = btn.getAttribute('data-nam');
+    document.getElementById('hkBd').value = btn.getAttribute('data-bd') || '';
+    document.getElementById('hkKt').value = btn.getAttribute('data-kt') || '';
+    document.getElementById('hkTrangThai').value = btn.getAttribute('data-tt');
+    new bootstrap.Modal(document.getElementById('hocKyModal')).show();
+}
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

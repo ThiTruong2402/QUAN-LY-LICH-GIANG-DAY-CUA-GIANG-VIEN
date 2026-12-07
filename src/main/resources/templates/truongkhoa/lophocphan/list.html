@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Lớp học phần', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-chalkboard me-2 text-info"></i>Danh sách Lớp học phần</h1>
+        <p class="page-subtitle">Quản lý lớp học phần, thông tin sĩ số, thời khóa biểu và tình trạng phân công giảng viên</p>
+    </div>
+    <button class="btn btn-primary" onclick="openCreateLopModal()">
+        <i class="fas fa-plus me-1"></i>Thêm lớp học phần
+    </button>
+</div>
+
+<!-- Bộ lọc học kỳ & Tìm kiếm -->
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form th:action="@{/truongkhoa/lophocphan}" method="get" id="filterForm" class="row g-3 align-items-center">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-muted mb-1">Chọn học kỳ giảng dạy</label>
+                <select name="hocKyId" class="form-select" onchange="document.getElementById('filterForm').submit()">
+                    <option th:each="hk : ${hocKyList}" th:value="${hk.id}"
+                            th:text="${hk.tenHocKy + ' - ' + hk.namHoc + (hk.trangThai == 'DANG_MO' ? ' (Đang mở)' : '')}"
+                            th:selected="${hocKySelected != null and hocKySelected.id == hk.id}"></option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-bold text-muted mb-1">Tìm kiếm nhanh</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" id="lopSearchInput" class="form-control border-start-0 ps-0" placeholder="Tìm theo mã lớp, tên lớp, môn học, phòng..." onkeyup="filterLopTable()">
+                </div>
+            </div>
+            <div class="col-md-3 text-md-end mt-md-4">
+                <span class="badge bg-light text-dark border p-2">
+                    Tổng số: <strong class="text-primary" th:text="${lopList != null ? lopList.size() : 0}">0</strong> lớp học phần
+                </span>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Table list -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="lopTable">
+                <thead>
+                    <tr>
+                        <th style="width:50px">STT</th>
+                        <th>Mã lớp</th>
+                        <th>Tên lớp & Môn học</th>
+                        <th class="text-center">Tín chỉ / Tiết</th>
+                        <th class="text-center">Sĩ số</th>
+                        <th>Thời khóa biểu & Phòng</th>
+                        <th>Giảng viên phụ trách</th>
+                        <th style="width:130px" class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${lopList == null or #lists.isEmpty(lopList)}">
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
+                            <div class="fw-bold">Chưa có lớp học phần nào trong học kỳ này</div>
+                            <div class="small">Bấm "+ Thêm lớp học phần" để mở lớp mới hoặc chọn học kỳ khác</div>
+                        </td>
+                    </tr>
+                    <tr th:each="lop, idx : ${lopList}">
+                        <td class="text-muted fw-bold" th:text="${idx.count}"></td>
+                        <td>
+                            <span class="badge bg-info text-white" style="font-size:13px;" th:text="${lop.maLop}">LTJ-01</span>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark fs-6" th:text="${lop.tenLop}">Lập trình Java - Nhóm 1</div>
+                            <div class="small text-muted">
+                                Môn: <strong th:text="${lop.monHoc.tenMon}">Lập trình Java</strong> (<span th:text="${lop.monHoc.maMon}">LTJ</span>)
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-dark border">
+                                <span th:text="${lop.monHoc.soTinChi}">3</span> TC / <span th:text="${lop.monHoc.soTiet}">45</span>t
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <span class="fw-bold text-primary" th:text="${lop.siSo}">40</span> sinh viên
+                        </td>
+                        <td>
+                            <div class="fw-semibold text-dark">
+                                <i class="fas fa-calendar-day text-primary me-1"></i>
+                                <span th:text="${lop.tenThu != null ? lop.tenThu : 'Chưa xếp'}"></span>
+                                (Tiết <span th:text="${lop.tietBatDau ?: '---'}"></span> - <span th:text="${lop.tietKetThuc ?: '---'}"></span>)
+                            </div>
+                            <div class="small text-muted" th:if="${lop.phong}">
+                                <i class="fas fa-door-open text-secondary me-1"></i>Phòng: <strong th:text="${lop.phong}">A201</strong>
+                            </div>
+                        </td>
+                        <td>
+                            <!-- Assigned lecturer -->
+                            <div th:if="${lop.phanCongList != null and !#lists.isEmpty(lop.phanCongList)}">
+                                <div th:each="pc : ${lop.phanCongList}" th:if="${pc.trangThai != 'DA_HUY'}">
+                                    <div class="avatar-chip">
+                                        <div class="initials" th:text="${#strings.substring(pc.giangVien.hoTen, #strings.length(pc.giangVien.hoTen)-1, #strings.length(pc.giangVien.hoTen))}">A</div>
+                                        <div>
+                                            <div class="fw-bold text-dark" th:text="${pc.giangVien.hoTen}">Lê Văn An</div>
+                                            <span th:if="${pc.trangThai == 'DA_DUYET'}" class="badge status-approved py-0" style="font-size:10.5px">Đã duyệt</span>
+                                            <span th:if="${pc.trangThai == 'NHAP'}" class="badge status-preparing py-0" style="font-size:10.5px">Dự kiến (Nháp)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div th:if="${lop.phanCongList == null or #lists.isEmpty(lop.phanCongList)}">
+                                <span class="badge status-preparing">
+                                    <i class="fas fa-clock me-1"></i>Chưa phân công
+                                </span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-outline-primary btn-icon me-1" title="Chỉnh sửa lớp"
+                                    th:data-id="${lop.id}"
+                                    th:data-ma="${lop.maLop}"
+                                    th:data-ten="${lop.tenLop}"
+                                    th:data-mon="${lop.monHoc.id}"
+                                    th:data-hk="${lop.hocKy.id}"
+                                    th:data-siso="${lop.siSo}"
+                                    th:data-phong="${lop.phong}"
+                                    th:data-thu="${lop.thu}"
+                                    th:data-tbd="${lop.tietBatDau}"
+                                    th:data-tkt="${lop.tietKetThuc}"
+                                    onclick="openEditLopModal(this)">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <a th:href="@{/truongkhoa/lophocphan/xoa/{id}(id=${lop.id}, hocKyId=${hocKySelected?.id})}"
+                               class="btn btn-sm btn-outline-danger btn-icon"
+                               title="Xóa lớp học phần"
+                               onclick="return confirm('Xác nhận xóa lớp học phần này?')">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm/sửa lớp học phần -->
+<div class="modal fade" id="lopModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form th:action="@{/truongkhoa/lophocphan/luu}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="id" id="lopId">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="lopModalTitle">
+                        <i class="fas fa-plus-circle me-2 text-primary"></i>Thêm Lớp học phần mới
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Mã lớp học phần <span class="text-danger">*</span></label>
+                            <input type="text" name="maLop" id="lopMa" class="form-control" placeholder="VD: LTJ-252-01" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tên lớp học phần <span class="text-danger">*</span></label>
+                            <input type="text" name="tenLop" id="lopTen" class="form-control" placeholder="VD: Lập trình Java - Nhóm 1" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Môn học trực thuộc <span class="text-danger">*</span></label>
+                            <select name="monHocId" id="lopMonHoc" class="form-select" required>
+                                <option value="">-- Chọn môn học --</option>
+                                <option th:each="m : ${monHocList}" th:value="${m.id}"
+                                        th:text="${m.maMon + ' - ' + m.tenMon + ' (' + m.soTinChi + ' TC, ' + m.soTiet + ' tiết)'}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Học kỳ giảng dạy <span class="text-danger">*</span></label>
+                            <select name="hocKyId" id="lopHocKy" class="form-select" required>
+                                <option th:each="hk : ${hocKyList}" th:value="${hk.id}"
+                                        th:text="${hk.tenHocKy + ' - ' + hk.namHoc}"
+                                        th:selected="${hocKySelected != null and hocKySelected.id == hk.id}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Sĩ số sinh viên <span class="text-danger">*</span></label>
+                            <input type="number" name="siSo" id="lopSiSo" class="form-control" value="40" min="1" required>
+                            <div class="form-text">Hệ số quy đổi sẽ tính tự động dựa trên sĩ số này.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Phòng học</label>
+                            <input type="text" name="phong" id="lopPhong" class="form-control" placeholder="VD: A201, B102, Lab 401">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Thứ học trong tuần</label>
+                            <select name="thu" id="lopThu" class="form-select">
+                                <option value="">-- Chưa xếp --</option>
+                                <option value="2">Thứ 2</option>
+                                <option value="3">Thứ 3</option>
+                                <option value="4">Thứ 4</option>
+                                <option value="5">Thứ 5</option>
+                                <option value="6">Thứ 6</option>
+                                <option value="7">Thứ 7</option>
+                                <option value="8">Chủ nhật</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tiết bắt đầu</label>
+                            <input type="number" name="tietBatDau" id="lopTbd" class="form-control" min="1" max="12" placeholder="1">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tiết kết thúc</label>
+                            <input type="number" name="tietKetThuc" id="lopTkt" class="form-control" min="1" max="12" placeholder="3">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Lưu thông tin lớp</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function openCreateLopModal() {
+    document.getElementById('lopModalTitle').innerHTML = '<i class="fas fa-plus-circle me-2 text-primary"></i>Thêm Lớp học phần mới';
+    document.getElementById('lopId').value = '';
+    document.getElementById('lopMa').value = '';
+    document.getElementById('lopTen').value = '';
+    document.getElementById('lopSiSo').value = '40';
+    document.getElementById('lopPhong').value = '';
+    document.getElementById('lopThu').value = '';
+    document.getElementById('lopTbd').value = '1';
+    document.getElementById('lopTkt').value = '3';
+    new bootstrap.Modal(document.getElementById('lopModal')).show();
+}
+
+function openEditLopModal(btn) {
+    document.getElementById('lopModalTitle').innerHTML = '<i class="fas fa-edit me-2 text-primary"></i>Chỉnh sửa Lớp học phần';
+    document.getElementById('lopId').value = btn.getAttribute('data-id');
+    document.getElementById('lopMa').value = btn.getAttribute('data-ma');
+    document.getElementById('lopTen').value = btn.getAttribute('data-ten');
+    document.getElementById('lopMonHoc').value = btn.getAttribute('data-mon');
+    document.getElementById('lopHocKy').value = btn.getAttribute('data-hk');
+    document.getElementById('lopSiSo').value = btn.getAttribute('data-siso');
+    document.getElementById('lopPhong').value = btn.getAttribute('data-phong') || '';
+    document.getElementById('lopThu').value = btn.getAttribute('data-thu') || '';
+    document.getElementById('lopTbd').value = btn.getAttribute('data-tbd') || '';
+    document.getElementById('lopTkt').value = btn.getAttribute('data-tkt') || '';
+    new bootstrap.Modal(document.getElementById('lopModal')).show();
+}
+
+function filterLopTable() {
+    const filter = document.getElementById('lopSearchInput').value.toLowerCase();
+    const rows = document.querySelectorAll('#lopTable tbody tr');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(filter) ? '' : 'none';
+    });
+}
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

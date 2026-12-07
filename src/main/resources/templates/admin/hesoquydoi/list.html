@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Hệ số quy đổi', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-percentage me-2 text-warning"></i>Hệ số Quy đổi Giờ chuẩn</h1>
+        <p class="page-subtitle">Thiết lập bảng hệ số tỷ lệ quy đổi giờ giảng dạy dựa theo quy mô sĩ số lớp học phần</p>
+    </div>
+    <button class="btn btn-primary shadow-sm" onclick="openCreateHeSoModal()">
+        <i class="fas fa-plus me-1"></i>Thêm hệ số mới
+    </button>
+</div>
+
+<!-- Formula banner -->
+<div class="card mb-4 border-0 bg-warning-subtle text-warning-emphasis shadow-sm">
+    <div class="card-body py-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="fs-3"><i class="fas fa-calculator"></i></div>
+            <div>
+                <div class="fw-bold fs-6 mb-1">Công thức tính giờ chuẩn tự động:</div>
+                <div class="small">
+                    <strong>Giờ chuẩn</strong> = <code>Số tiết môn học</code> × <code>Hệ số quy đổi theo sĩ số</code> (Hệ số tương ứng với khoảng sĩ số lớp học phần trong năm học đó).
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Filter Card -->
+<div class="card mb-4 shadow-sm border-0">
+    <div class="card-body py-3">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="fas fa-calendar-alt text-muted"></i></span>
+                    <input type="text" id="namHocSearchInput" class="form-control border-start-0 ps-0"
+                           th:placeholder="'Lọc theo năm học (VD: ' + ${currentNamHoc} + ')...'" onkeyup="filterHeSoTable()">
+                </div>
+            </div>
+            <div class="col-md-6 text-md-end text-muted small">
+                Tổng cộng: <strong class="text-primary" id="totalHeSoCount" th:text="${heSoList?.size() ?: 0}">0</strong> bậc hệ số
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="heSoTable">
+                <thead>
+                    <tr>
+                        <th style="width:50px" class="text-center">STT</th>
+                        <th>Khoảng quy mô sĩ số</th>
+                        <th class="text-center">Sĩ số tối thiểu</th>
+                        <th class="text-center">Sĩ số tối đa</th>
+                        <th class="text-center">Hệ số nhân (×)</th>
+                        <th>Năm học áp dụng</th>
+                        <th style="width:130px" class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(heSoList)}">
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="fas fa-percentage fa-3x mb-3 d-block opacity-50"></i>
+                            <div class="fw-bold">Chưa có cấu hình hệ số quy đổi nào</div>
+                            <div class="small">Bấm "+ Thêm hệ số mới" để bắt đầu cấu hình</div>
+                        </td>
+                    </tr>
+                    <tr th:each="hs, idx : ${heSoList}"
+                        th:data-namhoc="${hs.namHoc}">
+                        <td class="text-muted text-center fw-bold" th:text="${idx.count}"></td>
+                        <td>
+                            <div class="fw-semibold text-dark">
+                                Từ <span th:text="${hs.siSoTu}">0</span> đến
+                                <span th:text="${hs.siSoDen != null ? hs.siSoDen + ' sinh viên' : 'không giới hạn'}"></span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-dark border font-monospace" th:text="${hs.siSoTu + ' SV'}"></span>
+                        </td>
+                        <td class="text-center">
+                            <span th:if="${hs.siSoDen != null}" class="badge bg-light text-dark border font-monospace" th:text="${hs.siSoDen + ' SV'}"></span>
+                            <span th:unless="${hs.siSoDen != null}" class="badge bg-secondary font-monospace">Không giới hạn</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-primary px-3 py-1 fw-bold fs-6 shadow-sm" th:text="${'× ' + hs.heSo}">× 1.0</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border font-monospace" th:text="${hs.namHoc}">2025-2026</span>
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-primary"
+                                        title="Chỉnh sửa hệ số"
+                                        th:data-id="${hs.id}"
+                                        th:data-tu="${hs.siSoTu}"
+                                        th:data-den="${hs.siSoDen}"
+                                        th:data-heso="${hs.heSo}"
+                                        th:data-namhoc="${hs.namHoc}"
+                                        onclick="openEditHeSoModal(this)">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <a th:href="@{/admin/hesoquydoi/xoa/{id}(id=${hs.id})}"
+                                   class="btn btn-outline-danger"
+                                   title="Xóa hệ số"
+                                   onclick="return confirm('Bạn có chắc chắn muốn xóa hệ số quy đổi này?')">
+                                    <i class="fas fa-trash-alt"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm / sửa hệ số -->
+<div class="modal fade" id="heSoModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form th:action="@{/admin/hesoquydoi/luu}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" id="heSoId" name="id">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fs-6 fw-bold" id="heSoModalTitle">
+                        <i class="fas fa-percentage text-warning me-2"></i>Thêm Hệ số quy đổi mới
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Sĩ số từ (SV) <span class="text-danger">*</span></label>
+                            <input type="number" id="inputSiSoTu" name="siSoTu" class="form-control" min="0" required value="0">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Sĩ số đến (SV) <span class="text-muted small">(để trống nếu vô hạn)</span></label>
+                            <input type="number" id="inputSiSoDen" name="siSoDen" class="form-control" min="0" placeholder="Vô hạn">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Hệ số quy đổi <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">×</span>
+                                <input type="number" id="inputHeSo" name="heSo" class="form-control" step="0.05" min="0.1" max="5.0" value="1.0" required>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Năm học áp dụng <span class="text-danger">*</span></label>
+                            <input type="text" id="inputNamHoc" name="namHoc" class="form-control" th:placeholder="${currentNamHoc}" required th:value="${currentNamHoc}">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Lưu thông tin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+function filterHeSoTable() {
+    const nhVal = document.getElementById('namHocSearchInput').value.toLowerCase().trim();
+    const rows = document.querySelectorAll('#heSoTable tbody tr');
+    let count = 0;
+
+    rows.forEach(row => {
+        if (!row.dataset.namhoc) return;
+        const nh = (row.dataset.namhoc || '').toLowerCase();
+        if (!nhVal || nh.includes(nhVal)) {
+            row.style.display = '';
+            count++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    const totalEl = document.getElementById('totalHeSoCount');
+    if (totalEl) totalEl.innerText = count;
+}
+
+function openCreateHeSoModal() {
+    document.getElementById('heSoModalTitle').innerHTML = '<i class="fas fa-percentage text-warning me-2"></i>Thêm Hệ số quy đổi mới';
+    document.getElementById('heSoId').value = '';
+    document.getElementById('inputSiSoTu').value = '0';
+    document.getElementById('inputSiSoDen').value = '';
+    document.getElementById('inputHeSo').value = '1.0';
+    document.getElementById('inputNamHoc').value = /*[[${currentNamHoc}]]*/ '2025-2026';
+    new bootstrap.Modal(document.getElementById('heSoModal')).show();
+}
+
+function openEditHeSoModal(btn) {
+    document.getElementById('heSoModalTitle').innerHTML = '<i class="fas fa-edit text-primary me-2"></i>Chỉnh sửa Hệ số quy đổi';
+    document.getElementById('heSoId').value = btn.dataset.id;
+    document.getElementById('inputSiSoTu').value = btn.dataset.tu;
+    document.getElementById('inputSiSoDen').value = btn.dataset.den || '';
+    document.getElementById('inputHeSo').value = btn.dataset.heso;
+    document.getElementById('inputNamHoc').value = btn.dataset.namhoc;
+    new bootstrap.Modal(document.getElementById('heSoModal')).show();
+}
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

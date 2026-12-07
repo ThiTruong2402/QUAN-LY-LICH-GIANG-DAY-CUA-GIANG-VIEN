@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Thống kê Toàn trường', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-chart-pie me-2 text-primary"></i>Thống kê Khối lượng Đào tạo Toàn trường</h1>
+        <p class="page-subtitle">Tổng hợp, phân tích số liệu giờ chuẩn quy đổi theo từng khoa, bộ môn và toàn trường</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" onclick="window.print()">
+            <i class="fas fa-print me-1"></i>In báo cáo / PDF
+        </button>
+    </div>
+</div>
+
+<!-- Bộ lọc: Học kỳ & Khoa -->
+<div class="card mb-4 no-print">
+    <div class="card-body py-3">
+        <form th:action="@{/admin/thongke}" method="get" id="filterForm" class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <label class="form-label small fw-bold text-muted mb-1">Học kỳ áp dụng</label>
+                <select name="hocKyId" class="form-select" onchange="document.getElementById('filterForm').submit()">
+                    <option th:each="hk : ${hocKyList}" th:value="${hk.id}"
+                            th:text="${hk.tenHocKy + ' - ' + hk.namHoc + (hk.trangThai == 'DANG_MO' ? ' (Đang mở)' : '')}"
+                            th:selected="${hocKySelected != null and hocKySelected.id == hk.id}"></option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-bold text-muted mb-1">Đơn vị / Khoa chuyên môn</label>
+                <select name="khoaId" class="form-select" onchange="document.getElementById('filterForm').submit()">
+                    <option value="" th:selected="${khoaSelected == null}">-- Tất cả các khoa (Toàn trường) --</option>
+                    <option th:each="k : ${khoaList}" th:value="${k.id}"
+                            th:text="${k.maKhoa + ' - ' + k.tenKhoa}"
+                            th:selected="${khoaSelected != null and khoaSelected.id == k.id}"></option>
+                </select>
+            </div>
+            <div class="col-md-2 text-md-end mt-md-4">
+                <span class="badge bg-primary px-3 py-2" th:if="${khoaSelected != null}" th:text="${khoaSelected.tenKhoa}"></span>
+                <span class="badge bg-dark px-3 py-2" th:if="${khoaSelected == null}">Toàn trường (6 Khoa)</span>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-blue">
+            <div class="stat-icon"><i class="fas fa-clock"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${#numbers.formatDecimal(tongGioToanTruong, 1, 1) + ' h'}">0.0 h</div>
+                <div class="stat-label">Tổng giờ chuẩn toàn trường</div>
+                <div class="stat-trend text-primary"><i class="fas fa-calculator"></i> Quy đổi hệ số sĩ số</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-green">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${tongGvToanTruong ?: 0}">0</div>
+                <div class="stat-label">Tổng số giảng viên</div>
+                <div class="stat-trend text-success"><i class="fas fa-check-circle"></i> Đang công tác</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-cyan">
+            <div class="stat-icon"><i class="fas fa-chalkboard"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${tongLopToanTruong ?: 0}">0</div>
+                <div class="stat-label">Lớp học phần mở trong kỳ</div>
+                <div class="stat-trend text-info"><i class="fas fa-book-open"></i> Đã có lịch học</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-yellow">
+            <div class="stat-icon"><i class="fas fa-balance-scale"></i></div>
+            <div class="stat-info">
+                <div class="stat-value">
+                    <span class="text-success" th:text="${soGvDatToanTruong}">0</span> /
+                    <span class="text-danger" th:text="${soGvVuotToanTruong}">0</span> /
+                    <span class="text-warning" th:text="${soGvThieuToanTruong}">0</span>
+                </div>
+                <div class="stat-label">Đạt / Vượt / Thiếu giờ</div>
+                <div class="stat-trend text-muted"><i class="fas fa-info-circle"></i> Phân bổ toàn trường</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== CÁC BIỂU ĐỒ THỐNG KÊ TOÀN TRƯỜNG ===== -->
+<div class="row g-4 mb-4">
+
+    <!-- 1. Biểu đồ Cột: So sánh tổng giờ chuẩn giữa các Khoa -->
+    <div class="col-xl-7 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-bar me-2 text-primary"></i>So sánh Tổng Giờ chuẩn giữa các Khoa
+                </h6>
+            </div>
+            <div class="card-body">
+                <div style="position:relative;height:260px;">
+                    <canvas id="chartAdminBar"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Biểu đồ Tròn: Phân bổ số lượng giảng viên giữa các khoa -->
+    <div class="col-xl-5 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-pie me-2 text-success"></i>Tỉ trọng Giờ chuẩn theo Khoa
+                </h6>
+            </div>
+            <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                <div style="position:relative;height:210px;width:210px;">
+                    <canvas id="chartAdminPie"></canvas>
+                </div>
+                <div class="text-center text-muted small mt-2">
+                    Tỉ lệ đóng góp khối lượng giảng dạy giữa các đơn vị
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Biểu đồ Đường: Giờ trung bình trên mỗi giảng viên -->
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2 text-info"></i>Giờ chuẩn Trung bình / Giảng viên của từng Khoa
+                </h6>
+            </div>
+            <div class="card-body">
+                <div style="position:relative;height:240px;">
+                    <canvas id="chartAdminLine"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Biểu đồ Miền: Vùng quy mô số lớp học phần mở -->
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-area me-2 text-warning"></i>Quy mô Số Lớp Học phần mở theo Khoa
+                </h6>
+            </div>
+            <div class="card-body">
+                <div style="position:relative;height:240px;">
+                    <canvas id="chartAdminArea"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Bảng thống kê chi tiết từng khoa -->
+<div class="card">
+    <div class="card-header bg-white">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-list-alt me-2 text-primary"></i>Bảng Tổng hợp Số liệu Khối lượng từng Khoa
+            <span class="badge bg-primary ms-2" th:if="${hocKySelected}"
+                  th:text="${hocKySelected.tenHocKy + ' - ' + hocKySelected.namHoc}"></span>
+        </h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:50px" class="text-center">STT</th>
+                        <th style="width:110px">Mã Khoa</th>
+                        <th>Tên Khoa Đào tạo</th>
+                        <th class="text-center" style="width:110px">Số Giảng viên</th>
+                        <th class="text-center" style="width:100px">Số Lớp HP</th>
+                        <th class="text-end">Tổng giờ chuẩn</th>
+                        <th class="text-end">Giờ TB / GV</th>
+                        <th class="text-center" style="width:160px">Tình trạng (Đủ/Thừa/Thiếu)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${khoaStats == null or #lists.isEmpty(khoaStats)}">
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
+                            <div class="fw-bold">Chưa có dữ liệu thống kê</div>
+                        </td>
+                    </tr>
+                    <tr th:each="item, idx : ${khoaStats}">
+                        <td class="text-center text-muted fw-bold" th:text="${idx.count}"></td>
+                        <td><span class="badge bg-secondary" th:text="${item.khoa.maKhoa}">CNTT</span></td>
+                        <td>
+                            <strong class="text-dark fs-6" th:text="${item.khoa.tenKhoa}">Công nghệ thông tin</strong>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-primary bg-opacity-10 text-primary fw-bold" style="font-size:13px;" th:text="${item.soGiangVien}">0</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-info bg-opacity-10 text-info fw-bold" style="font-size:13px;" th:text="${item.soLop}">0</span>
+                        </td>
+                        <td class="text-end">
+                            <strong class="text-primary fs-6" th:text="${#numbers.formatDecimal(item.tongGio, 1, 1) + ' h'}">0.0 h</strong>
+                        </td>
+                        <td class="text-end text-muted">
+                            <span class="fw-bold text-dark" th:text="${#numbers.formatDecimal(item.gioTrungBinh, 1, 1) + ' h'}">0.0 h</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-success" th:text="${item.soDat + ' Đạt'}">0 Đạt</span>
+                            <span class="badge bg-danger" th:text="${'+' + item.soVuot + ' Vượt'}">+0 Vượt</span>
+                            <span class="badge bg-warning text-dark" th:text="${'-' + item.soThieu + ' Thiếu'}">-0 Thiếu</span>
+                        </td>
+                    </tr>
+                </tbody>
+                <tfoot th:if="${khoaStats != null and !#lists.isEmpty(khoaStats)}">
+                    <tr class="table-light fw-bold">
+                        <td colspan="3" class="text-end py-3">TỔNG CỘNG TOÀN TRƯỜNG:</td>
+                        <td class="text-center py-3 text-primary fs-6" th:text="${tongGvToanTruong}"></td>
+                        <td class="text-center py-3 text-info fs-6" th:text="${tongLopToanTruong}"></td>
+                        <td class="text-end py-3 text-primary fs-6" th:text="${#numbers.formatDecimal(tongGioToanTruong, 1, 1) + ' h'}"></td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Inline data cho Chart.js -->
+<script th:inline="javascript">
+/*<![CDATA[*/
+var adminKhoaLabels = [];
+var adminGioArr = [];
+var adminTbArr = [];
+var adminLopArr = [];
+var adminGvArr = [];
+
+/*[# th:each="item : ${khoaStats}"]*/
+adminKhoaLabels.push(/*[[${item.khoa.tenKhoa}]]*/ '');
+adminGioArr.push(/*[[${item.tongGio}]]*/ 0);
+adminTbArr.push(/*[[${item.gioTrungBinh}]]*/ 0);
+adminLopArr.push(/*[[${item.soLop}]]*/ 0);
+adminGvArr.push(/*[[${item.soGiangVien}]]*/ 0);
+/*[/]*/
+/*]]>*/
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    if (!adminKhoaLabels || adminKhoaLabels.length === 0) return;
+
+    var colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+
+    // 1. Bar Chart: So sánh tổng giờ giữa các khoa
+    var ctxBar = document.getElementById('chartAdminBar');
+    if(ctxBar) {
+        new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: adminKhoaLabels,
+                datasets: [{
+                    label: 'Tổng giờ chuẩn (h)',
+                    data: adminGioArr,
+                    backgroundColor: colors.slice(0, adminKhoaLabels.length),
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.05)' },
+                        ticks: { callback: function(v){ return v + 'h'; } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { maxRotation: 25 }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Pie Chart: Tỉ trọng giờ theo khoa
+    var ctxPie = document.getElementById('chartAdminPie');
+    if(ctxPie) {
+        new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: adminKhoaLabels,
+                datasets: [{
+                    data: adminGioArr,
+                    backgroundColor: colors.slice(0, adminKhoaLabels.length),
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: '62%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                }
+            }
+        });
+    }
+
+    // 3. Line Chart: Giờ trung bình / GV
+    var ctxLine = document.getElementById('chartAdminLine');
+    if(ctxLine) {
+        new Chart(ctxLine, {
+            type: 'line',
+            data: {
+                labels: adminKhoaLabels,
+                datasets: [{
+                    label: 'Giờ TB / Giảng viên',
+                    data: adminTbArr,
+                    borderColor: '#0284c7',
+                    backgroundColor: 'rgba(2,132,199,0.15)',
+                    pointBackgroundColor: '#0284c7',
+                    pointRadius: 6,
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.05)' },
+                        ticks: { callback: function(v){ return v + 'h'; } }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 4. Area Chart: Số lớp theo khoa
+    var ctxArea = document.getElementById('chartAdminArea');
+    if(ctxArea) {
+        new Chart(ctxArea, {
+            type: 'line',
+            data: {
+                labels: adminKhoaLabels,
+                datasets: [{
+                    label: 'Số lớp học phần',
+                    data: adminLopArr,
+                    borderColor: '#f59e0b',
+                    backgroundColor: 'rgba(245,158,11,0.25)',
+                    pointBackgroundColor: '#f59e0b',
+                    pointRadius: 5,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.05)' },
+                        ticks: { stepSize: 1 }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+})();
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Quản lý Khoa', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-building me-2 text-primary"></i>Danh mục Khoa đào tạo</h1>
+        <p class="page-subtitle">Quản lý danh sách các khoa, viện chuyên ngành trong toàn trường</p>
+    </div>
+    <button class="btn btn-primary" onclick="openCreateModal()">
+        <i class="fas fa-plus me-1"></i>Thêm khoa mới
+    </button>
+</div>
+
+<!-- Search & filter bar -->
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" id="khoaSearchInput" class="form-control border-start-0 ps-0" placeholder="Tìm kiếm theo mã khoa, tên khoa..." onkeyup="filterKhoaTable()">
+                </div>
+            </div>
+            <div class="col-md-7 text-md-end text-muted small">
+                Tổng cộng: <strong class="text-primary" th:text="${khoaList?.size() ?: 0}">0</strong> khoa đào tạo
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Table list -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="khoaTable">
+                <thead>
+                    <tr>
+                        <th style="width:60px">STT</th>
+                        <th>Mã Khoa</th>
+                        <th>Tên Khoa</th>
+                        <th>Mô tả chuyên ngành</th>
+                        <th>Thống kê</th>
+                        <th style="width:130px" class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(khoaList)}">
+                        <td colspan="6" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block text-secondary opacity-50"></i>
+                            <div class="fw-bold">Chưa có khoa nào trong hệ thống</div>
+                            <div class="small">Bấm "+ Thêm khoa mới" để tạo khoa đầu tiên</div>
+                        </td>
+                    </tr>
+                    <tr th:each="khoa, idx : ${khoaList}">
+                        <td class="text-muted fw-bold" th:text="${idx.count}"></td>
+                        <td>
+                            <span class="badge bg-primary" style="font-size:13px;" th:text="${khoa.maKhoa}">CNTT</span>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark fs-6" th:text="${khoa.tenKhoa}">Công nghệ thông tin</div>
+                        </td>
+                        <td>
+                            <span class="text-muted" th:text="${khoa.moTa ?: '---'}">Mô tả</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border me-1" title="Số môn học trực thuộc">
+                                <i class="fas fa-book text-success me-1"></i><span th:text="${khoa.monHocList != null ? khoa.monHocList.size() : 0}"></span> môn
+                            </span>
+                            <span class="badge bg-light text-dark border" title="Số nhân sự thuộc khoa">
+                                <i class="fas fa-users text-info me-1"></i><span th:text="${khoa.nguoiDungList != null ? khoa.nguoiDungList.size() : 0}"></span> giảng viên
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-outline-primary btn-icon me-1" title="Chỉnh sửa"
+                                    th:data-id="${khoa.id}"
+                                    th:data-ma="${khoa.maKhoa}"
+                                    th:data-ten="${khoa.tenKhoa}"
+                                    th:data-mota="${khoa.moTa}"
+                                    onclick="openEditModal(this)">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <a th:href="@{/admin/khoa/xoa/{id}(id=${khoa.id})}" class="btn btn-sm btn-outline-danger btn-icon"
+                               title="Xóa khoa"
+                               onclick="return confirm('Bạn có chắc chắn muốn xóa khoa này? Toàn bộ môn học và phân công liên quan sẽ bị ảnh hưởng!')">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm/sửa khoa -->
+<div class="modal fade" id="khoaModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form th:action="@{/admin/khoa/luu}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="id" id="khoaId">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="khoaModalTitle">
+                        <i class="fas fa-building me-2 text-primary"></i>Thêm Khoa mới
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Mã Khoa <span class="text-danger">*</span></label>
+                        <input type="text" name="maKhoa" id="khoaMa" class="form-control" required placeholder="VD: CNTT, DTVT, KTPM...">
+                        <div class="form-text">Mã định danh viết hoa, không dấu.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tên Khoa <span class="text-danger">*</span></label>
+                        <input type="text" name="tenKhoa" id="khoaTen" class="form-control" required placeholder="VD: Khoa Công nghệ thông tin">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mô tả khoa</label>
+                        <textarea name="moTa" id="khoaMoTa" class="form-control" rows="3" placeholder="Giới thiệu mục tiêu đào tạo, bộ môn của khoa..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Lưu thông tin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function openCreateModal() {
+    document.getElementById('khoaModalTitle').innerHTML = '<i class="fas fa-building me-2 text-primary"></i>Thêm Khoa mới';
+    document.getElementById('khoaId').value = '';
+    document.getElementById('khoaMa').value = '';
+    document.getElementById('khoaTen').value = '';
+    document.getElementById('khoaMoTa').value = '';
+    new bootstrap.Modal(document.getElementById('khoaModal')).show();
+}
+
+function openEditModal(btn) {
+    document.getElementById('khoaModalTitle').innerHTML = '<i class="fas fa-edit me-2 text-primary"></i>Chỉnh sửa Khoa';
+    document.getElementById('khoaId').value = btn.getAttribute('data-id');
+    document.getElementById('khoaMa').value = btn.getAttribute('data-ma');
+    document.getElementById('khoaTen').value = btn.getAttribute('data-ten');
+    document.getElementById('khoaMoTa').value = btn.getAttribute('data-mota') || '';
+    new bootstrap.Modal(document.getElementById('khoaModal')).show();
+}
+
+function filterKhoaTable() {
+    const input = document.getElementById('khoaSearchInput');
+    const filter = input.value.toLowerCase();
+    const rows = document.querySelectorAll('#khoaTable tbody tr');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(filter) ? '' : 'none';
+    });
+}
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

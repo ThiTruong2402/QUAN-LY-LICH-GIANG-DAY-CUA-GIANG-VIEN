@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle != null ? pageTitle + ' | EduManage' : 'EduManage'}">EduManage</title>
+    <meta name="description" content="Hệ thống quản lý phân công và khối lượng giảng dạy">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+</head>
+<body>
+
+<div th:fragment="layout(pageTitle, content)" class="layout-container">
+    <!-- STYLES & FONTS (Guaranteed to load in every page using this fragment) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/main.css(v=3.0)}">
+    <script th:inline="javascript">
+        var pt = /*[[${pageTitle}]]*/ 'EduManage';
+        if (pt) document.title = pt + ' | EduManage';
+    </script>
+<!-- ========== SIDEBAR ========== -->
+<nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-graduation-cap"></i></div>
+        <div class="logo-text">Edu<span>Manage</span></div>
+    </div>
+
+    <!-- ADMIN MENU -->
+    <div sec:authorize="hasRole('ADMIN')">
+        <div class="nav-section">Quản trị hệ thống</div>
+        <ul class="sidebar-nav">
+            <li>
+                <a th:href="@{/admin/dashboard}">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/thongke}">
+                    <i class="fas fa-chart-pie"></i> Thống kê đào tạo
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/khoa}">
+                    <i class="fas fa-building"></i> Quản lý Khoa
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/monhoc}">
+                    <i class="fas fa-book"></i> Môn học
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/hocky}">
+                    <i class="fas fa-calendar-alt"></i> Học kỳ
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/hesoquydoi}">
+                    <i class="fas fa-percent"></i> Hệ số quy đổi
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/dinhmuc}">
+                    <i class="fas fa-sliders-h"></i> Định mức giờ
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/admin/nguoidung}">
+                    <i class="fas fa-users"></i> Tài khoản
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <!-- TRUONG KHOA MENU -->
+    <div sec:authorize="hasRole('TRUONG_KHOA')">
+        <div class="nav-section">Quản lý giảng dạy</div>
+        <ul class="sidebar-nav">
+            <li>
+                <a th:href="@{/truongkhoa/dashboard}">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/truongkhoa/phancong/matrix}">
+                    <i class="fas fa-table"></i> Phân công giảng dạy
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/truongkhoa/phancong}">
+                    <i class="fas fa-list-check"></i> Danh sách phân công
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/truongkhoa/lophocphan}">
+                    <i class="fas fa-chalkboard"></i> Lớp học phần
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/truongkhoa/baocao}">
+                    <i class="fas fa-chart-bar"></i> Thống kê & Báo cáo
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <!-- GIANG VIEN MENU -->
+    <div sec:authorize="hasRole('GIANG_VIEN')">
+        <div class="nav-section">Của tôi</div>
+        <ul class="sidebar-nav">
+            <li>
+                <a th:href="@{/giangvien/dashboard}">
+                    <i class="fas fa-home"></i> Trang chủ
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/giangvien/khoiluong}">
+                    <i class="fas fa-chart-line"></i> Khối lượng kỳ này
+                </a>
+            </li>
+            <li>
+                <a th:href="@{/giangvien/thongke}">
+                    <i class="fas fa-chart-pie"></i> Thống kê các kỳ
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="sidebar-footer">
+        <div class="user-block">
+            <div class="avatar"><i class="fas fa-user"></i></div>
+            <div>
+                <div class="user-name" th:text="${currentUser?.hoTen ?: #authentication.name}">Người dùng</div>
+                <div class="user-role" th:text="${currentUser?.vaiTro}">Vai trò</div>
+            </div>
+        </div>
+        <a th:href="@{/logout}" class="logout-btn">
+            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+        </a>
+    </div>
+</nav>
+
+<!-- ========== MAIN CONTENT ========== -->
+<div class="main-content">
+    <div class="topbar">
+        <div class="topbar-left">
+            <div class="breadcrumb-title" th:text="${pageTitle}">Trang</div>
+        </div>
+        <div class="topbar-right">
+            <div class="topbar-user">
+                <div class="ta"><i class="fas fa-user"></i></div>
+                <div class="tn" th:text="${currentUser?.hoTen ?: #authentication.name}">User</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="page-content">
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+            <i class="fas fa-check-circle me-2"></i>
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+            <i class="fas fa-exclamation-circle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- PAGE CONTENT INJECTED HERE -->
+        <th:block th:replace="${content}"></th:block>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/main.js}"></script>
+</div>
+
+</body>
+</html>

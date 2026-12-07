@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>403 - Không có quyền truy cập</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4f46e5 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .error-wrap {
+            text-align: center;
+            background: rgba(255,255,255,.97);
+            border-radius: 20px;
+            padding: 60px 48px;
+            box-shadow: 0 20px 60px rgba(0,0,0,.3);
+            max-width: 480px;
+            width: 90%;
+        }
+        .error-icon {
+            width: 90px; height: 90px;
+            background: #fef2f2;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 24px;
+            font-size: 36px;
+            color: #dc2626;
+        }
+        .error-code {
+            font-size: 88px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #dc2626, #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1;
+            margin-bottom: 12px;
+        }
+        .error-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 10px;
+        }
+        .error-desc {
+            color: #6b7280;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+        .btn-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 11px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all .18s;
+        }
+        .btn-home:hover {
+            background: #3730a3;
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(79,70,229,.4);
+        }
+    </style>
+</head>
+<body>
+<div class="error-wrap">
+    <div class="error-icon"><i class="fas fa-shield-alt"></i></div>
+    <div class="error-code">403</div>
+    <div class="error-title">Không có quyền truy cập</div>
+    <p class="error-desc">Bạn không có quyền xem trang này.<br>Vui lòng liên hệ quản trị viên nếu bạn cần trợ giúp.</p>
+    <a href="/dashboard" class="btn-home">
+        <i class="fas fa-home"></i> Về trang chủ
+    </a>
+</div>
+</body>
+</html>

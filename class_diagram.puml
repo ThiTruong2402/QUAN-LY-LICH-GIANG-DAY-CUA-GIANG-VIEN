@@ -1,0 +1,205 @@
+@startuml
+' ============================================================
+' SƠ ĐỒ LỚP CHI TIẾT HỆ THỐNG QUẢN LÝ PHÂN CÔNG GIẢNG DẠY
+' Hệ thống: EduManage
+' ============================================================
+
+skinparam classAttributeIconSize 0
+skinparam class {
+    BackgroundColor White
+    ArrowColor #2563eb
+    BorderColor #1e40af
+    HeaderBackgroundColor #dbeafe
+}
+skinparam stereotypeCBackgroundColor #93c5fd
+
+package "com.quanlygiaoduc.entity" {
+
+    class Khoa {
+        - Long id
+        - String maKhoa
+        - String tenKhoa
+        - String moTa
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getMaKhoa(): String
+        + getTenKhoa(): String
+        + getMoTa(): String
+    }
+
+    class NguoiDung {
+        - Long id
+        - String username
+        - String password
+        - String hoTen
+        - String email
+        - String vaiTro
+        - Boolean enabled
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getUsername(): String
+        + getHoTen(): String
+        + getEmail(): String
+        + getVaiTro(): String
+        + isEnabled(): Boolean
+    }
+
+    class GiangVien {
+        - Long id
+        - String maNhanVien
+        - String chucDanh
+        - String soDienThoai
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getMaNhanVien(): String
+        + getChucDanh(): String
+        + getSoDienThoai(): String
+        + getHoTen(): String
+        + getEmail(): String
+        + getTenChucDanh(): String
+    }
+
+    class MonHoc {
+        - Long id
+        - String maMon
+        - String tenMon
+        - Integer soTiet
+        - Integer soTinChi
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getMaMon(): String
+        + getTenMon(): String
+        + getSoTiet(): Integer
+        + getSoTinChi(): Integer
+    }
+
+    class HocKy {
+        - Long id
+        - String tenHocKy
+        - String namHoc
+        - LocalDate ngayBatDau
+        - LocalDate ngayKetThuc
+        - String trangThai
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getTenHocKy(): String
+        + getNamHoc(): String
+        + getTrangThai(): String
+        + getTenDayDu(): String
+    }
+
+    class LopHocPhan {
+        - Long id
+        - String maLop
+        - String tenLop
+        - Integer siSo
+        - String phong
+        - Integer thu
+        - Integer tietBatDau
+        - Integer tietKetThuc
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getMaLop(): String
+        + getTenLop(): String
+        + getSiSo(): Integer
+        + getPhong(): String
+        + getTenThu(): String
+        + getLichHocString(): String
+    }
+
+    class PhanCong {
+        - Long id
+        - LocalDateTime ngayPhanCong
+        - Double gioChuanSnapshot
+        - Double heSoSnapshot
+        - String trangThai
+        - String ghiChu
+        - LocalDateTime ngayDuyet
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        --
+        + getId(): Long
+        + getGioChuanSnapshot(): Double
+        + getHeSoSnapshot(): Double
+        + getTrangThai(): String
+        + getTenTrangThai(): String
+        + isNhap(): boolean
+        + isDaDuyet(): boolean
+        + isDaHuy(): boolean
+    }
+
+    class LichSuPhanCong {
+        - Long id
+        - String hanhDong
+        - LocalDateTime thoiGian
+        - String ghiChu
+        --
+        + getId(): Long
+        + getHanhDong(): String
+        + getThoiGian(): LocalDateTime
+        + getGhiChu(): String
+    }
+
+    class HeSoQuyDoi {
+        - Long id
+        - Integer siSoTu
+        - Integer siSoDen
+        - Double heSo
+        - String namHoc
+        - LocalDateTime createdAt
+        --
+        + getId(): Long
+        + getSiSoTu(): Integer
+        + getSiSoDen(): Integer
+        + getHeSo(): Double
+        + getNamHoc(): String
+    }
+
+    class DinhMuc {
+        - Long id
+        - String chucDanh
+        - String namHoc
+        - Double gioChuanMin
+        - Double gioChuanMax
+        - LocalDateTime createdAt
+        --
+        + getId(): Long
+        + getChucDanh(): String
+        + getNamHoc(): String
+        + getGioChuanMin(): Double
+        + getGioChuanMax(): Double
+    }
+}
+
+' ============================================================
+' QUAN HỆ GIỮA CÁC LỚP
+' ============================================================
+Khoa "1" o-- "0..*" NguoiDung : có nhân sự >
+Khoa "1" *-- "0..*" MonHoc : phụ trách quản lý >
+
+NguoiDung "1" <|-- "0..1" GiangVien : kế thừa / mở rộng >
+
+MonHoc "1" *-- "0..*" LopHocPhan : mở thành >
+HocKy "1" -- "0..*" LopHocPhan : diễn ra trong >
+
+GiangVien "1" -- "0..*" PhanCong : đảm nhiệm >
+LopHocPhan "1" -- "0..*" PhanCong : được dạy bởi >
+HocKy "1" -- "0..*" PhanCong : thuộc học kỳ >
+
+NguoiDung "1" -- "0..*" PhanCong : phê duyệt (nguoiDuyet) >
+PhanCong "1" *-- "0..*" LichSuPhanCong : ghi nhật ký >
+NguoiDung "1" -- "0..*" LichSuPhanCong : thực hiện bởi >
+
+@enduml

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Quản lý Môn học', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-book-open me-2 text-success"></i>Quản lý Danh mục Môn học</h1>
+        <p class="page-subtitle">Khai báo môn học, số tín chỉ, số tiết quy chuẩn và phân bổ theo khoa chuyên môn</p>
+    </div>
+    <button class="btn btn-primary shadow-sm" onclick="openCreateMonHocModal()">
+        <i class="fas fa-plus me-1"></i>Thêm môn học mới
+    </button>
+</div>
+
+<!-- Search & Filter Card -->
+<div class="card mb-4 shadow-sm border-0">
+    <div class="card-body py-3">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" id="monHocSearchInput" class="form-control border-start-0 ps-0"
+                           placeholder="Tìm theo mã môn, tên môn học..." onkeyup="filterMonHocTable()">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select id="khoaFilterSelect" class="form-select" onchange="filterMonHocTable()">
+                    <option value="">-- Tất cả khoa đào tạo --</option>
+                    <option th:each="k : ${khoaList}" th:value="${k.id}" th:text="${k.tenKhoa}"></option>
+                </select>
+            </div>
+            <div class="col-md-3 text-md-end text-muted small">
+                Tổng cộng: <strong class="text-primary" id="totalMonHocCount" th:text="${monHocList?.size() ?: 0}">0</strong> môn học
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="monHocTable">
+                <thead>
+                    <tr>
+                        <th style="width:50px" class="text-center">STT</th>
+                        <th>Mã môn</th>
+                        <th>Tên môn học</th>
+                        <th class="text-center">Tín chỉ</th>
+                        <th class="text-center">Số tiết</th>
+                        <th class="text-center">Loại môn</th>
+                        <th>Khoa chuyên môn</th>
+                        <th style="width:130px" class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(monHocList)}">
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fas fa-book fa-3x mb-3 d-block opacity-50"></i>
+                            <div class="fw-bold">Chưa có môn học nào trong hệ thống</div>
+                            <div class="small">Bấm "+ Thêm môn học mới" để tạo môn học đầu tiên</div>
+                        </td>
+                    </tr>
+                    <tr th:each="mon, idx : ${monHocList}"
+                        th:data-mamon="${mon.maMon}"
+                        th:data-tenmon="${mon.tenMon}"
+                        th:data-khoaid="${mon.khoa?.id}">
+                        <td class="text-muted text-center fw-bold" th:text="${idx.count}"></td>
+                        <td>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 font-monospace fs-7 fw-bold"
+                                  th:text="${mon.maMon}">LTJ</span>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark fs-6" th:text="${mon.tenMon}">Lập trình Java</div>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-dark border px-2 py-1">
+                                <i class="fas fa-award text-warning me-1"></i><span th:text="${mon.soTinChi}">3</span> TC
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-primary border px-2 py-1">
+                                <i class="fas fa-clock me-1"></i><span th:text="${mon.soTiet}">45</span> tiết
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <span th:switch="${mon.loaiMon}">
+                                <span th:case="'THUC_HANH'" class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">
+                                    <i class="fas fa-flask me-1"></i>Thực hành
+                                </span>
+                                <span th:case="'DO_AN'" class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">
+                                    <i class="fas fa-drafting-compass me-1"></i>Đồ án
+                                </span>
+                                <span th:case="*" class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                    <i class="fas fa-chalkboard-teacher me-1"></i>Lý thuyết
+                                </span>
+                            </span>
+                        </td>
+                        <td>
+                            <span th:if="${mon.khoa}" class="badge bg-light text-dark border">
+                                <i class="fas fa-building text-secondary me-1"></i>
+                                <span th:text="${mon.khoa.tenKhoa}">Khoa CNTT</span>
+                            </span>
+                            <span th:unless="${mon.khoa}" class="text-muted small">—</span>
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-primary"
+                                        title="Chỉnh sửa môn học"
+                                        th:data-id="${mon.id}"
+                                        th:data-ma="${mon.maMon}"
+                                        th:data-ten="${mon.tenMon}"
+                                        th:data-tc="${mon.soTinChi}"
+                                        th:data-tiet="${mon.soTiet}"
+                                        th:data-loaimon="${mon.loaiMon}"
+                                        th:data-khoa="${mon.khoa?.id}"
+                                        onclick="openEditMonHocModal(this)">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <a th:href="@{/admin/monhoc/xoa/{id}(id=${mon.id})}"
+                                   class="btn btn-outline-danger"
+                                   title="Xóa môn học"
+                                   onclick="return confirm('Bạn có chắc chắn muốn xóa môn học này? Nếu có lớp học phần đã mở thuộc môn này sẽ không thể xóa.')">
+                                    <i class="fas fa-trash-alt"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm / sửa môn học -->
+<div class="modal fade" id="monHocModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form th:action="@{/admin/monhoc/luu}" method="post" id="monHocForm">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" id="monHocId" name="id">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fs-6 fw-bold" id="monHocModalTitle">
+                        <i class="fas fa-book text-success me-2"></i>Thêm Môn học mới
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Mã môn học <span class="text-danger">*</span></label>
+                            <input type="text" id="inputMaMon" name="maMon" class="form-control font-monospace" required placeholder="VD: CNTT101">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Khoa quản lý <span class="text-danger">*</span></label>
+                            <select id="selectKhoaId" name="khoaId" class="form-select" required>
+                                <option value="">-- Chọn khoa --</option>
+                                <option th:each="k : ${khoaList}" th:value="${k.id}" th:text="${k.tenKhoa}"></option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Tên môn học <span class="text-danger">*</span></label>
+                            <input type="text" id="inputTenMon" name="tenMon" class="form-control" required placeholder="VD: Lập trình Java nâng cao">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Số tín chỉ <span class="text-danger">*</span></label>
+                            <input type="number" id="inputSoTinChi" name="soTinChi" class="form-control" value="3" min="1" max="10" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Số tiết chuẩn <span class="text-danger">*</span></label>
+                            <input type="number" id="inputSoTiet" name="soTiet" class="form-control" value="45" min="15" max="150" step="5" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Loại môn học <span class="text-danger">*</span></label>
+                            <select id="selectLoaiMon" name="loaiMon" class="form-select" required>
+                                <option value="LY_THUYET">📖 Lý thuyết &nbsp;(K = 1.00)</option>
+                                <option value="THUC_HANH">🧪 Thực hành (K = 0.65)</option>
+                                <option value="DO_AN">📐 Đồ án / Chuyên đề (K = 0.50)</option>
+                            </select>
+                            <div class="form-text text-muted">Ảnh hưởng trực tiếp đến hệ số quy đổi giờ chuẩn (Thông tư 20).</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Lưu thông tin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterMonHocTable() {
+    const searchVal = document.getElementById('monHocSearchInput').value.toLowerCase().trim();
+    const khoaVal = document.getElementById('khoaFilterSelect').value;
+    const rows = document.querySelectorAll('#monHocTable tbody tr');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        if (!row.dataset.mamon) return;
+        const ma = (row.dataset.mamon || '').toLowerCase();
+        const ten = (row.dataset.tenmon || '').toLowerCase();
+        const kId = row.dataset.khoaid || '';
+
+        const matchSearch = !searchVal || ma.includes(searchVal) || ten.includes(searchVal);
+        const matchKhoa = !khoaVal || kId === khoaVal;
+
+        if (matchSearch && matchKhoa) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    const totalEl = document.getElementById('totalMonHocCount');
+    if (totalEl) totalEl.innerText = visibleCount;
+}
+
+function openCreateMonHocModal() {
+    document.getElementById('monHocModalTitle').innerHTML = '<i class="fas fa-book text-success me-2"></i>Thêm Môn học mới';
+    document.getElementById('monHocId').value = '';
+    document.getElementById('inputMaMon').value = '';
+    document.getElementById('inputTenMon').value = '';
+    document.getElementById('inputSoTinChi').value = '3';
+    document.getElementById('inputSoTiet').value = '45';
+    document.getElementById('selectLoaiMon').value = 'LY_THUYET';
+    document.getElementById('selectKhoaId').value = '';
+    new bootstrap.Modal(document.getElementById('monHocModal')).show();
+}
+
+function openEditMonHocModal(btn) {
+    document.getElementById('monHocModalTitle').innerHTML = '<i class="fas fa-edit text-primary me-2"></i>Chỉnh sửa Môn học';
+    document.getElementById('monHocId').value = btn.dataset.id;
+    document.getElementById('inputMaMon').value = btn.dataset.ma;
+    document.getElementById('inputTenMon').value = btn.dataset.ten;
+    document.getElementById('inputSoTinChi').value = btn.dataset.tc;
+    document.getElementById('inputSoTiet').value = btn.dataset.tiet;
+    document.getElementById('selectLoaiMon').value = btn.dataset.loaimon || 'LY_THUYET';
+    document.getElementById('selectKhoaId').value = btn.dataset.khoa || '';
+    new bootstrap.Modal(document.getElementById('monHocModal')).show();
+}
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

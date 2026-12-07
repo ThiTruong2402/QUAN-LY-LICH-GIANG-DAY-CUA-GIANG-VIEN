@@ -1,0 +1,327 @@
+@startuml
+' =============================================================================
+' SƠ ĐỒ TUẦN TỰ (SEQUENCE DIAGRAMS) - HỆ THỐNG QUẢN LÝ PHÂN CÔNG GIẢNG DẠY
+' Dự án: EduManage (Spring Boot 3 + Spring Security + JPA + Thymeleaf + MySQL)
+' =============================================================================
+
+skinparam sequence {
+    ArrowColor #1e40af
+    ActorBorderColor #1e40af
+    LifeLineBorderColor #2563eb
+    LifeLineBackgroundColor #dbeafe
+    ParticipantBorderColor #1e40af
+    ParticipantBackgroundColor #eff6ff
+    ParticipantFontName "Segoe UI"
+    ParticipantFontSize 12
+    ActorFontName "Segoe UI"
+    ActorFontSize 12
+    BoxBorderColor #93c5fd
+    BoxBackgroundColor #f8fafc
+}
+autonumber
+
+' =============================================================================
+' 1. SƠ ĐỒ TUẦN TỰ: TẠO PHÂN CÔNG GIẢNG DẠY & KIỂM TRA RÀNG BUỘC (USE CASE LÕI)
+' =============================================================================
+newpage Sơ đồ 1: Phân công giảng dạy & Kiểm tra ràng buộc (Trưởng khoa)
+
+actor "Trưởng khoa" as TK #dbeafe
+boundary "Matrix UI\n(Thymeleaf / JS)" as UI #ffffff
+control "ApiController\n(REST)" as API #fef3c7
+control "TruongKhoaController" as Controller #fef3c7
+entity "PhanCongService" as PCService #e0e7ff
+entity "KhoiLuongService" as KLService #e0e7ff
+database "LopHocPhanRepo" as LopRepo #dcfce7
+database "PhanCongRepo" as PCRepo #dcfce7
+database "DinhMucRepo" as DMRepo #dcfce7
+database "LichSuRepo" as LSRepo #dcfce7
+
+== BƯỚC 1: KIỂM TRA RÀNG BUỘC REAL-TIME (AJAX) ==
+TK -> UI : 1. Chọn Giảng viên & Lớp học phần
+activate UI
+UI -> API : 2. GET /api/phancong/kiem-tra(gvId, lopId, hocKyId)
+activate API
+API -> PCService : 3. kiemTraPhanCong(gvId, lopId, hocKyId)
+activate PCService
+
+PCService -> PCRepo : 4. existsByGiangVien_IdAndLopHocPhan_Id(gvId, lopId)
+activate PCRepo
+PCRepo --> PCService : 5. boolean (đã phân công chưa)
+deactivate PCRepo
+
+PCService -> LopRepo : 6. findLopTrungLich(gvId, hocKyId, thu, tietBD, tietKT)
+activate LopRepo
+LopRepo --> PCService : 7. List<LopHocPhan> (lớp bị trùng lịch)
+deactivate LopRepo
+
+alt Có lớp trùng thời khóa biểu (RÀNG BUỘC CỨNG)
+    PCService --> API : 8a. KiemTraResult(trungLich=true, "❌ Trùng lịch...")
+    API --> UI : 9a. Phản hồi JSON lỗi trùng lịch
+    UI --> TK : 10a. Hiển thị thông báo đỏ & Khóa nút Lưu
+else Không trùng lịch
+    PCService -> KLService : 8b. timHeSoQuyDoi(siSo, namHoc)
+    activate KLService
+    KLService --> PCService : 9b. heSoQuyDoi (K)
+    deactivate KLService
+
+    PCService -> PCService : 10b. gioChuanSeThem = soTiet * heSo
+    PCService -> KLService : 11b. tinhTongGioChuan(gvId, hocKyId)
+    activate KLService
+    KLService --> PCService : 12b. tongHienTai
+    deactivate KLService
+
+    PCService -> DMRepo : 13b. findByChucDanhAndNamHoc(chucDanh, namHoc)
+    activate DMRepo
+    DMRepo --> PCService : 14b. DinhMuc (gioChuanMin, gioChuanMax)
+    deactivate DMRepo
+
+    opt Tổng giờ sau khi thêm > gioChuanMax (RÀNG BUỘC MỀM)
+        PCService -> PCService : Đánh dấu vuotDinhMuc = true
+    end
+
+    PCService --> API : 15b. KiemTraResult(gioChuan, vuotDinhMuc, gioVuot)
+    deactivate PCService
+    API --> UI : 16b. Phản hồi JSON kết quả kiểm tra
+    deactivate API
+
+    alt vuotDinhMuc == true
+        UI --> TK : 17b1. Hiển thị Modal Cảnh báo vượt định mức (Yêu cầu xác nhận)
+        TK -> UI : 18b1. Nhấn "Xác nhận vượt định mức"
+    else Hợp lệ hoàn toàn
+        UI --> TK : 17b2. Hiển thị thông tin giờ chuẩn hợp lệ (Màu xanh)
+    end
+end
+deactivate UI
+
+== BƯỚC 2: THỰC HIỆN LƯU PHÂN CÔNG (TRANSACTION SERIALIZABLE) ==
+TK -> UI : 19. Nhấn "Lưu phân công" (Submit Form)
+activate UI
+UI -> Controller : 20. POST /truongkhoa/phancong/tao (PhanCongDto)
+activate Controller
+Controller -> PCService : 21. taoPhanCong(dto, currentUserId)\n[@Transactional(SERIALIZABLE)]
+activate PCService
+
+PCService -> PCService : 22. kiemTraPhanCong(...) [Re-validate tránh race-condition]
+PCService -> KLService : 23. timHeSoQuyDoi & tính snapshot giờ chuẩn
+activate KLService
+KLService --> PCService : 24. Snapshot (heSoSnapshot, gioChuanSnapshot)
+deactivate KLService
+
+PCService -> PCRepo : 25. save(PhanCong[trangThai='NHAP', snapshots...])
+activate PCRepo
+PCRepo --> PCService : 26. PhanCong entity đã lưu
+deactivate PCRepo
+
+PCService -> LSRepo : 27. save(LichSuPhanCong[hanhDong='TAO_MOI', nguoiThucHien])
+activate LSRepo
+LSRepo --> PCService : 28. Audit log đã lưu
+deactivate LSRepo
+
+PCService --> Controller : 29. Return PhanCong
+deactivate PCService
+Controller --> UI : 30. Redirect /truongkhoa/phancong/matrix + Flash message: "Thành công!"
+deactivate Controller
+UI --> TK : 31. Tải lại Ma trận & Hiển thị thông báo phân công thành công
+deactivate UI
+
+' =============================================================================
+' 2. SƠ ĐỒ TUẦN TỰ: ĐĂNG NHẬP & XÁC THỰC HỆ THỐNG (SPRING SECURITY)
+' =============================================================================
+newpage Sơ đồ 2: Đăng nhập & Xác thực hệ thống (Spring Security)
+
+actor "Người dùng" as User #dbeafe
+boundary "Login Page\n(/login)" as LoginPage #ffffff
+control "SecurityFilterChain\n(Spring Security)" as SecFilter #fef3c7
+control "CustomUserDetailsService" as UserDetailsService #fef3c7
+database "NguoiDungRepository" as NDRepo #dcfce7
+control "PasswordEncoder\n(BCrypt)" as Encoder #fef3c7
+control "AuthController" as AuthCtrl #fef3c7
+
+User -> LoginPage : 1. Nhập username, password & bấm "Đăng nhập"
+activate LoginPage
+LoginPage -> SecFilter : 2. POST /login (username, password)
+activate SecFilter
+
+SecFilter -> UserDetailsService : 3. loadUserByUsername(username)
+activate UserDetailsService
+UserDetailsService -> NDRepo : 4. findByUsername(username)
+activate NDRepo
+NDRepo --> UserDetailsService : 5. Optional<NguoiDung>
+deactivate NDRepo
+
+alt Không tìm thấy username hoặc enabled == false
+    UserDetailsService --> SecFilter : 6a. Throw UsernameNotFoundException
+    SecFilter --> LoginPage : 7a. Redirect /login?error=true
+    LoginPage --> User : 8a. Hiển thị "Tài khoản hoặc mật khẩu không đúng!"
+else Tìm thấy NguoiDung
+    UserDetailsService --> SecFilter : 6b. Return CustomUserDetails (UserDetails, Authorities)
+    deactivate UserDetailsService
+
+    SecFilter -> Encoder : 7b. matches(rawPassword, encodedPassword)
+    activate Encoder
+    Encoder --> SecFilter : 8b. boolean kết quả so khớp băm
+    deactivate Encoder
+
+    alt Mật khẩu không trùng khớp
+        SecFilter --> LoginPage : 9a. Redirect /login?error=true
+        LoginPage --> User : 10a. Hiển thị lỗi đăng nhập
+    else Mật khẩu trùng khớp
+        SecFilter -> SecFilter : 9b. Tạo AuthenticationToken & Lưu vào SecurityContext
+        SecFilter -> AuthCtrl : 10b. Redirect /dashboard
+        deactivate SecFilter
+        activate AuthCtrl
+
+        AuthCtrl -> AuthCtrl : 11b. Kiểm tra vai trò (Role-based dispatch)
+        alt Role == ROLE_ADMIN
+            AuthCtrl --> User : 12b1. Điều hướng -> /admin/dashboard
+        else Role == ROLE_TRUONG_KHOA
+            AuthCtrl --> User : 12b2. Điều hướng -> /truongkhoa/dashboard
+        else Role == ROLE_GIANG_VIEN
+            AuthCtrl --> User : 12b3. Điều hướng -> /giangvien/dashboard
+        end
+        deactivate AuthCtrl
+    end
+end
+deactivate LoginPage
+
+' =============================================================================
+' 3. SƠ ĐỒ TUẦN TỰ: PHÊ DUYỆT PHÂN CÔNG GIẢNG DẠY (TRƯỞNG KHOA)
+' =============================================================================
+newpage Sơ đồ 3: Phê duyệt / Hủy phân công giảng dạy
+
+actor "Trưởng khoa" as TK2 #dbeafe
+boundary "Danh sách Phân công\n(phancong/list.html)" as ListUI #ffffff
+control "TruongKhoaController" as TKCtrl #fef3c7
+entity "PhanCongService" as PCService2 #e0e7ff
+database "PhanCongRepo" as PCRepo2 #dcfce7
+database "LichSuRepo" as LSRepo2 #dcfce7
+
+TK2 -> ListUI : 1. Chọn phân công cần duyệt -> Nhấn "Phê duyệt"
+activate ListUI
+ListUI -> TKCtrl : 2. POST /truongkhoa/phancong/duyet/{id}
+activate TKCtrl
+TKCtrl -> PCService2 : 3. duyetPhanCong(phanCongId, nguoiDuyetId)
+activate PCService2
+
+PCService2 -> PCRepo2 : 4. findById(phanCongId)
+activate PCRepo2
+PCRepo2 --> PCService2 : 5. PhanCong entity
+deactivate PCRepo2
+
+alt Trạng thái khác 'NHAP'
+    PCService2 --> TKCtrl : 6a. Throw Exception("Chỉ có thể duyệt phân công ở trạng thái Nháp!")
+    TKCtrl --> ListUI : 7a. Redirect kèm thông báo lỗi Flash
+else Trạng thái là 'NHAP'
+    PCService2 -> PCService2 : 6b. setTrangThai("DA_DUYET"), setNguoiDuyet, setNgayDuyet
+    PCService2 -> PCRepo2 : 7b. save(pc)
+    activate PCRepo2
+    PCRepo2 --> PCService2 : 8b. Đã cập nhật
+    deactivate PCRepo2
+
+    PCService2 -> LSRepo2 : 9b. save(LichSuPhanCong[hanhDong="DUYET", nguoiDuyet])
+    activate LSRepo2
+    LSRepo2 --> PCService2 : 10b. Đã ghi audit log
+    deactivate LSRepo2
+
+    PCService2 --> TKCtrl : 11b. Return PhanCong (Đã duyệt)
+    deactivate PCService2
+    TKCtrl --> ListUI : 12b. Redirect /truongkhoa/phancong + Thông báo "Duyệt thành công!"
+    deactivate TKCtrl
+    ListUI --> TK2 : 13b. Cập nhật Badge trạng thái sang "Đã duyệt" (Màu xanh)
+end
+deactivate ListUI
+
+' =============================================================================
+' 4. SƠ ĐỒ TUẦN TỰ: GIẢNG VIÊN TRA CỨU THỜI KHÓA BIỂU & ĐỊNH MỨC
+' =============================================================================
+newpage Sơ đồ 4: Giảng viên tra cứu TKB & Theo dõi khối lượng giờ dạy
+
+actor "Giảng viên" as GV #dbeafe
+boundary "Dashboard Giảng viên\n(giangvien/dashboard.html)" as GVUI #ffffff
+control "GiangVienController" as GVCtrl #fef3c7
+entity "KhoiLuongService" as KLService3 #e0e7ff
+database "GiangVienRepo" as GVRepo #dcfce7
+database "PhanCongRepo" as PCRepo3 #dcfce7
+database "DinhMucRepo" as DMRepo3 #dcfce7
+
+GV -> GVUI : 1. Truy cập /giangvien/dashboard (Chọn Học kỳ)
+activate GVUI
+GVUI -> GVCtrl : 2. GET /giangvien/dashboard?hocKyId=...
+activate GVCtrl
+
+GVCtrl -> GVRepo : 3. findByNguoiDung_Id(currentUser.id)
+activate GVRepo
+GVRepo --> GVCtrl : 4. GiangVien entity
+deactivate GVRepo
+
+GVCtrl -> PCRepo3 : 5. findByGiangVien_IdAndHocKy_Id(gvId, hocKyId)
+activate PCRepo3
+PCRepo3 --> GVCtrl : 6. List<PhanCong> (Các lớp học phần đảm nhiệm)
+deactivate PCRepo3
+
+GVCtrl -> KLService3 : 7. tinhKhoiLuongChiTiet(gvId, hocKyId, namHoc)
+activate KLService3
+
+KLService3 -> PCRepo3 : 8. tinhTongGioChuan(gvId, hocKyId)
+activate PCRepo3
+PCRepo3 --> KLService3 : 9. tongGioChuan
+deactivate PCRepo3
+
+KLService3 -> DMRepo3 : 10. findByChucDanhAndNamHoc(chucDanh, namHoc)
+activate DMRepo3
+DMRepo3 --> KLService3 : 11. DinhMuc (gioChuanMin, gioChuanMax)
+deactivate DMRepo3
+
+KLService3 -> KLService3 : 12. Xác định trangThai: THIEU / DAT / VUOT
+KLService3 --> GVCtrl : 13. KhoiLuongDto (tongGio, min, max, trangThai, chenhLech)
+deactivate KLService3
+
+GVCtrl --> GVUI : 14. Render Model: thoiKhoaBieu, khoiLuongDto
+deactivate GVCtrl
+GVUI --> GV : 15. Hiển thị bảng TKB chi tiết & Thanh tiến độ KPI giờ chuẩn
+deactivate GVUI
+
+' =============================================================================
+' 5. SƠ ĐỒ TUẦN TỰ: XUẤT BÁO CÁO KHỐI LƯỢNG GIẢNG DẠY RA EXCEL
+' =============================================================================
+newpage Sơ đồ 5: Xuất báo cáo khối lượng giảng dạy ra file Excel (Apache POI)
+
+actor "Trưởng khoa" as TK3 #dbeafe
+boundary "Trang Báo cáo\n(truongkhoa/baocao.html)" as BCUI #ffffff
+control "TruongKhoaController" as BCController #fef3c7
+entity "BaoCaoService" as BCService #e0e7ff
+database "PhanCongRepo" as PCRepo4 #dcfce7
+entity "Apache POI\n(XSSFWorkbook)" as POI #fef3c7
+
+TK3 -> BCUI : 1. Chọn Học kỳ & Khoa -> Bấm "Xuất file Excel"
+activate BCUI
+BCUI -> BCController : 2. GET /truongkhoa/baocao/xuat-excel?hocKyId=...&khoaId=...
+activate BCController
+
+BCController -> BCService : 3. xuatExcelKhoiLuong(hocKyId, khoaId)
+activate BCService
+
+BCService -> PCRepo4 : 4. findByHocKyAndKhoa(hocKyId, khoaId)
+activate PCRepo4
+PCRepo4 --> BCService : 5. List<PhanCong> (Chi tiết từng giảng viên & lớp)
+deactivate PCRepo4
+
+BCService -> POI : 6. new XSSFWorkbook() & createSheet("Khối lượng giảng dạy")
+activate POI
+BCService -> POI : 7. Thiết lập tiêu đề, Style Header (Royal Blue, Bold, Border)
+BCService -> POI : 8. Lặp qua List<PhanCong>: ghi mã GV, họ tên, lớp, sĩ số, số tiết, hệ số K, giờ chuẩn
+BCService -> POI : 9. Ghi dòng Tổng cộng & định dạng số thập phân
+BCService -> POI : 10. workbook.write(byteArrayOutputStream)
+POI --> BCService : 11. byte[] excelBytes
+deactivate POI
+
+BCService --> BCController : 12. Return byte[]
+deactivate BCService
+
+BCController --> BCUI : 13. ResponseEntity<byte[]> [Headers: Content-Disposition attachment, filename="BaoCao_KhoiLuong.xlsx"]
+deactivate BCController
+
+BCUI --> TK3 : 14. Trình duyệt tự động tải xuống tệp BaoCao_KhoiLuong.xlsx
+deactivate BCUI
+
+@enduml

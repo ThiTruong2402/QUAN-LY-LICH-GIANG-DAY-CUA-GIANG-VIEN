@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Phân công giảng dạy', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h1 class="page-title"><i class="fas fa-th-large me-2 text-primary"></i>Bảng Ma trận Phân công Giảng dạy</h1>
+        <p class="page-subtitle">Kiểm tra xung đột lịch thời gian thực, cảnh báo định mức và phân công trực quan</p>
+    </div>
+    <a th:href="@{/truongkhoa/phancong}" class="btn btn-outline-secondary shadow-sm">
+        <i class="fas fa-list-check me-1"></i>Xem danh sách phân công
+    </a>
+</div>
+
+<!-- Chọn học kỳ -->
+<div class="card mb-4 shadow-sm border-0">
+    <div class="card-body py-3">
+        <form th:action="@{/truongkhoa/phancong/matrix}" method="get" class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <label class="form-label small fw-bold text-muted mb-1">Chọn học kỳ phân công</label>
+                <select name="hocKyId" class="form-select" onchange="this.form.submit()">
+                    <option value="">-- Chọn học kỳ --</option>
+                    <option th:each="hk : ${hocKyList}" th:value="${hk.id}"
+                            th:text="${hk.tenHocKy + ' - ' + hk.namHoc + (hk.trangThai == 'DANG_MO' ? ' (Đang mở)' : '')}"
+                            th:selected="${hocKySelected != null and hocKySelected.id == hk.id}"></option>
+                </select>
+            </div>
+            <div class="col-md-7 text-md-end mt-md-4" th:if="${hocKySelected != null}">
+                <span th:if="${hocKySelected.trangThai == 'DANG_MO'}" class="badge status-open fs-7 p-2">
+                    <i class="fas fa-check-circle me-1"></i>Học kỳ Đang mở
+                </span>
+                <span th:unless="${hocKySelected.trangThai == 'DANG_MO'}" class="badge status-closed fs-7 p-2">
+                    <i class="fas fa-calendar-alt me-1"></i><span th:text="${hocKySelected.trangThai}">Đã đóng</span>
+                </span>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${hocKySelected == null}" class="alert alert-info py-4 text-center">
+    <i class="fas fa-calendar-alt fa-2x mb-2 d-block"></i>
+    Vui lòng chọn học kỳ ở trên để xem ma trận phân công giảng dạy.
+</div>
+
+<div th:if="${hocKySelected != null}">
+    <!-- Cảnh báo vượt định mức -->
+    <div th:if="${vuotDinhMuc}" class="alert alert-warning alert-dismissible fade show shadow-sm">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        <strong>Cảnh báo:</strong> <span th:text="${thongBaoVuot}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="row g-4">
+        <!-- Form phân công -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 sticky-top" style="top: 20px; z-index: 5;">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h5 class="card-title fs-6 fw-bold mb-0 text-primary">
+                        <i class="fas fa-plus-circle me-2"></i>Tạo Phân công Mới
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form th:action="@{/truongkhoa/phancong/tao}" method="post" id="phanCongForm">
+                        <input type="hidden" name="hocKyId" th:value="${hocKySelected.id}">
+                        <input type="hidden" id="xacNhanVuotDinhMuc" name="xacNhanVuotDinhMuc" value="false">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold"><i class="fas fa-chalkboard-teacher me-1 text-primary"></i>Giảng viên <span class="text-danger">*</span></label>
+                            <select name="giangVienId" class="form-select" id="giangVienSelect" required>
+                                <option value="">-- Chọn giảng viên --</option>
+                                <option th:each="gv : ${giangVienList}"
+                                        th:value="${gv.nguoiDung.id}"
+                                        th:text="${gv.hoTen + ' (' + gv.maNhanVien + ')'}"></option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold"><i class="fas fa-chalkboard me-1 text-info"></i>Lớp học phần <span class="text-danger">*</span></label>
+                            <select name="lopHocPhanId" class="form-select" id="lopSelect" required>
+                                <option value="">-- Chọn lớp học phần --</option>
+                                <option th:each="lop : ${lopList}"
+                                        th:value="${lop.id}"
+                                        th:text="${lop.maLop + ' - ' + lop.monHoc.tenMon + ' (' + lop.lichHocString + ')'}"></option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small text-muted">Ghi chú phân công</label>
+                            <textarea name="ghiChu" class="form-control" rows="2" placeholder="Ghi chú phân công (tùy chọn)..."></textarea>
+                        </div>
+
+                        <!-- Kết quả kiểm tra thời gian thực -->
+                        <div id="kiemTraResult" class="d-none mb-3">
+                            <div id="resultCard" style="border-radius:10px;padding:12px;border:1px solid #e5e7eb; transition: all 0.3s ease;">
+                                <div id="resultContent"></div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-outline-info" id="btnKiemTra">
+                                <i class="fas fa-search me-1"></i>Kiểm tra lịch & định mức
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="btnPhanCong" disabled>
+                                <i class="fas fa-check-circle me-1"></i>Xác nhận phân công
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bảng Ma trận -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="card-title fs-6 fw-bold mb-0">
+                            <i class="fas fa-table text-primary me-2"></i>Ma trận Giảng viên × Lớp học phần
+                        </h5>
+                        <div class="small text-muted mt-1">Bấm vào ô trống để chọn nhanh phân công</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small">
+                            <i class="fas fa-check me-1"></i>Đã duyệt
+                        </span>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 small">
+                            <i class="fas fa-clock me-1"></i>Nháp
+                        </span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 small">
+                            <i class="fas fa-lock me-1"></i>GV khác
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height:560px;overflow:auto;">
+                        <table class="table table-bordered mb-0 align-middle" style="font-size:12px;" id="matrixTable">
+                            <thead style="position:sticky;top:0;z-index:10;">
+                                <tr class="table-dark">
+                                    <th style="min-width:180px;position:sticky;left:0;z-index:20;background:#1e293b;" class="p-2">
+                                        Giảng viên / Tổng giờ
+                                    </th>
+                                    <th th:each="lop : ${lopList}" class="text-center p-2" style="min-width:110px;"
+                                        th:title="${lop.tenLop + ' | ' + lop.lichHocString}">
+                                        <div class="fw-bold text-white" th:text="${lop.maLop}">LTJ-01</div>
+                                        <div class="text-white-50" style="font-size:11px;" th:text="${lop.monHoc.maMon}">LTJ</div>
+                                        <span class="badge bg-secondary mt-1" style="font-size:10px;" th:text="${lop.getTenThu()}">Thứ 2</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${giangVienList == null or #lists.isEmpty(giangVienList)}">
+                                    <td colspan="100" class="text-center text-muted py-5">
+                                        <i class="fas fa-users-slash fa-2x mb-2 d-block opacity-50"></i>
+                                        Khoa này chưa có dữ liệu giảng viên.
+                                    </td>
+                                </tr>
+                                <tr th:each="gv : ${giangVienList}">
+                                    <td style="position:sticky;left:0;background:#fff;border-right:2px solid #e2e8f0;z-index:5;" class="p-2">
+                                        <div class="fw-bold text-dark fs-7" th:text="${gv.hoTen}">TS. Nguyễn Văn A</div>
+                                        <div class="text-muted" style="font-size:11px" th:text="${gv.maNhanVien + ' · ' + gv.tenChucDanh}">GV001 · Giảng viên</div>
+                                        <div th:id="'workload-' + ${gv.nguoiDung.id}" class="mt-1">
+                                            <span class="badge bg-light text-muted border">Đang tính...</span>
+                                        </div>
+                                    </td>
+                                    <td th:each="lop : ${lopList}" class="text-center p-1 position-relative"
+                                        th:data-gv-id="${gv.nguoiDung.id}"
+                                        th:data-lop-id="${lop.id}">
+                                        <div th:id="'cell-' + ${gv.nguoiDung.id} + '-' + ${lop.id}">
+                                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1 border-0 slot-btn"
+                                                    th:data-gvid="${gv.nguoiDung.id}"
+                                                    th:data-lopid="${lop.id}"
+                                                    title="Bấm để phân công lớp này"
+                                                    style="font-size:11px;"
+                                                    onclick="selectMatrixSlot(this.dataset.gvid, this.dataset.lopid)">
+                                                <i class="fas fa-plus"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+const hocKyId = /*[[${hocKySelected?.id}]]*/ null;
+
+/* Dữ liệu phân công hiện tại */
+const phanCongData = [
+    /*[# th:each="pc : ${phanCongList}"]*/
+    {
+        gvId: /*[[${pc.giangVien.nguoiDung.id}]]*/ null,
+        gvTen: /*[[${pc.giangVien.hoTen}]]*/ '',
+        lopId: /*[[${pc.lopHocPhan.id}]]*/ null,
+        lopMa: /*[[${pc.lopHocPhan.maLop}]]*/ '',
+        gioChuan: /*[[${pc.gioChuanSnapshot}]]*/ 0,
+        trangThai: /*[[${pc.trangThai}]]*/ 'NHAP'
+    },
+    /*[/]*/
+];
+
+// Map lopId -> object phân công
+const pcMap = {};
+phanCongData.forEach(pc => {
+    if (pc.gvId && pc.lopId && pc.trangThai !== 'DA_HUY') {
+        pcMap[pc.lopId] = pc;
+    }
+});
+
+// Render trạng thái vào ma trận
+document.querySelectorAll('td[data-gv-id][data-lop-id]').forEach(td => {
+    const gvId = td.dataset.gvId;
+    const lopId = td.dataset.lopId;
+    const cell = document.getElementById(`cell-${gvId}-${lopId}`);
+    if (!cell) return;
+
+    const assigned = pcMap[lopId];
+    if (assigned) {
+        if (assigned.gvId == gvId) {
+            const isApproved = assigned.trangThai === 'DA_DUYET';
+            cell.innerHTML = `
+                <span class="badge ${isApproved ? 'bg-success' : 'bg-warning text-dark'} shadow-sm px-2 py-1"
+                      style="font-size:11px;"
+                      title="${isApproved ? 'Đã duyệt' : 'Bản nháp'}: ${assigned.gioChuan ? assigned.gioChuan.toFixed(1) : '0'}h">
+                    <i class="fas ${isApproved ? 'fa-check' : 'fa-clock'} me-1"></i>${assigned.gioChuan ? assigned.gioChuan.toFixed(1) : '0'}h
+                </span>
+            `;
+            td.style.backgroundColor = isApproved ? 'rgba(34, 197, 94, 0.08)' : 'rgba(234, 179, 8, 0.12)';
+        } else {
+            const shortName = assigned.gvTen ? assigned.gvTen.split(' ').slice(-1)[0] : 'GV';
+            cell.innerHTML = `
+                <span class="badge bg-light text-secondary border small" style="font-size:10px;"
+                      title="Đã xếp cho: ${assigned.gvTen}">
+                    <i class="fas fa-lock me-1 text-muted"></i>${shortName}
+                </span>
+            `;
+            td.style.backgroundColor = 'rgba(241, 245, 249, 0.6)';
+        }
+    }
+});
+
+function selectMatrixSlot(gvId, lopId) {
+    const gvSelect = document.getElementById('giangVienSelect');
+    const lopSelect = document.getElementById('lopSelect');
+    if (gvSelect && lopSelect) {
+        gvSelect.value = gvId;
+        lopSelect.value = lopId;
+        onSelectionChange();
+        const formCard = document.getElementById('phanCongForm').closest('.card');
+        if (formCard) {
+            formCard.classList.add('border-primary', 'shadow-lg');
+            setTimeout(() => formCard.classList.remove('border-primary', 'shadow-lg'), 1500);
+        }
+    }
+}
+
+document.getElementById('giangVienSelect')?.addEventListener('change', onSelectionChange);
+document.getElementById('lopSelect')?.addEventListener('change', onSelectionChange);
+document.getElementById('btnKiemTra')?.addEventListener('click', doKiemTra);
+
+function onSelectionChange() {
+    document.getElementById('kiemTraResult').classList.add('d-none');
+    document.getElementById('btnPhanCong').disabled = true;
+    const gvId = document.getElementById('giangVienSelect').value;
+    const lopId = document.getElementById('lopSelect').value;
+    if (gvId && lopId && hocKyId) doKiemTra();
+}
+
+async function doKiemTra() {
+    const gvId = document.getElementById('giangVienSelect').value;
+    const lopId = document.getElementById('lopSelect').value;
+    if (!gvId || !lopId || !hocKyId) { alert('Vui lòng chọn giảng viên và lớp!'); return; }
+    try {
+        const res = await fetch(`/api/phancong/kiem-tra?giangVienId=${gvId}&lopHocPhanId=${lopId}&hocKyId=${hocKyId}`);
+        const data = await res.json();
+        showResult(data);
+    } catch(e) { console.error(e); }
+}
+
+function showResult(data) {
+    const box = document.getElementById('kiemTraResult');
+    const card = document.getElementById('resultCard');
+    const content = document.getElementById('resultContent');
+    const btn = document.getElementById('btnPhanCong');
+    box.classList.remove('d-none');
+
+    if (data.trungLich) {
+        card.style.background = '#fef2f2'; card.style.borderColor = '#fca5a5';
+        content.innerHTML = `<div style="color:#dc2626"><i class="fas fa-ban me-1"></i><strong>Trùng lịch dạy!</strong><br><small>${data.thongBaoTrungLich}</small></div>`;
+        btn.disabled = true;
+    } else {
+        const vuot = data.vuotDinhMuc;
+        card.style.background = vuot ? '#fffbeb' : '#f0fdf4';
+        card.style.borderColor = vuot ? '#fcd34d' : '#86efac';
+        let html = `<div style="color:${vuot?'#b45309':'#059669'}">
+            <i class="fas fa-${vuot?'exclamation-triangle':'check-circle'} me-1"></i>
+            <strong>${vuot?'Cảnh báo: Vượt định mức':'Lịch hợp lệ ✓ Không trùng lịch'}</strong>
+        </div>
+        <div class="small text-muted mt-1">Giờ chuẩn lớp này: <strong>${data.gioChuanSeTinh ? data.gioChuanSeTinh.toFixed(1) : 0}h</strong> |
+        Tổng giờ sau phân công: <strong>${data.tongSauKhiThem ? data.tongSauKhiThem.toFixed(1) : 0}h</strong></div>`;
+        if (vuot) {
+            html += `<div class="text-warning small mt-1"><i class="fas fa-info-circle me-1"></i>${data.thongBaoVuotDinhMuc}</div>`;
+            document.getElementById('xacNhanVuotDinhMuc').value = 'true';
+        } else {
+            document.getElementById('xacNhanVuotDinhMuc').value = 'false';
+        }
+        content.innerHTML = html;
+        btn.disabled = false;
+    }
+}
+
+// Tải khối lượng của từng giảng viên
+document.querySelectorAll('[id^="workload-"]').forEach(el => {
+    const gvId = el.id.replace('workload-', '');
+    if (hocKyId) {
+        fetch(`/api/khoiluong/tong-gio?giangVienId=${gvId}&hocKyId=${hocKyId}`)
+            .then(r => r.json())
+            .then(data => {
+                const hrs = data.tongGioChuan ? data.tongGioChuan.toFixed(1) : '0.0';
+                el.innerHTML = `<span class="badge bg-primary px-2 py-0.5" style="font-size:10px;">${hrs} giờ</span>`;
+            })
+            .catch(() => { el.innerHTML = ''; });
+    }
+});
+</script>
+
+<style>
+.slot-btn {
+    opacity: 0.5;
+    transition: all 0.2s;
+}
+.slot-btn:hover {
+    opacity: 1;
+    transform: scale(1.15);
+}
+</style>
+
+</th:block>
+</th:block>
+</body>
+</html>

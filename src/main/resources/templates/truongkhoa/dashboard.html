@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Dashboard Trưởng Khoa', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<!-- Hero banner -->
+<div class="hero-banner">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <div class="hero-title">
+                <i class="fas fa-chalkboard-teacher me-2"></i>Bảng Điều Hành Khoa <span th:text="${currentUser?.khoa?.tenKhoa ?: 'Chuyên môn'}"></span>
+            </div>
+            <div class="hero-subtitle">
+                Giám sát tiến độ phân công giảng dạy, theo dõi giờ chuẩn quy đổi của từng giảng viên và phê duyệt kế hoạch đào tạo.
+            </div>
+            <div class="hero-tags">
+                <span class="hero-tag" th:if="${hocKyHienTai}">
+                    <i class="fas fa-calendar-check text-warning"></i>
+                    Học kỳ: <strong th:text="${hocKyHienTai.tenHocKy + ' - ' + hocKyHienTai.namHoc}"></strong>
+                </span>
+                <span class="hero-tag">
+                    <i class="fas fa-clock text-info"></i> Tổng giờ chuẩn khoa: <strong th:text="${tongGioChuanKhoa != null ? #numbers.formatDecimal(tongGioChuanKhoa, 1, 1) + ' h' : '0 h'}"></strong>
+                </span>
+                <span class="hero-tag">
+                    <i class="fas fa-user-tie text-success"></i> Trưởng khoa: <span th:text="${currentUser?.hoTen}"></span>
+                </span>
+            </div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a th:href="@{/truongkhoa/phancong/matrix}" class="btn btn-warning btn-sm fw-bold text-dark">
+                <i class="fas fa-table me-1"></i>Ma trận Phân công
+            </a>
+            <a th:href="@{/truongkhoa/lophocphan}" class="btn btn-light btn-sm fw-bold">
+                <i class="fas fa-chalkboard me-1 text-primary"></i>Lớp học phần
+            </a>
+            <a th:href="@{/truongkhoa/baocao}" class="btn btn-outline-light btn-sm fw-bold">
+                <i class="fas fa-file-excel me-1"></i>Báo cáo khối lượng
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Stat cards -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-blue">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${khoiLuongList?.size() ?: 0}">0</div>
+                <div class="stat-label">Tổng số giảng viên</div>
+                <div class="stat-trend text-primary"><i class="fas fa-id-badge"></i> Biên chế khoa</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-green">
+            <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${soGvDat ?: 0}">0</div>
+                <div class="stat-label">Đạt định mức giờ chuẩn</div>
+                <div class="stat-trend text-success"><i class="fas fa-arrow-up"></i> Đúng quy chuẩn</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-red">
+            <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${soGvVuot ?: 0}">0</div>
+                <div class="stat-label">Vượt định mức tối đa</div>
+                <div class="stat-trend text-danger"><i class="fas fa-fire"></i> Có thù lao vượt giờ</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-yellow">
+            <div class="stat-icon"><i class="fas fa-clock"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${soGvThieu ?: 0}">0</div>
+                <div class="stat-label">Chưa đủ định mức</div>
+                <div class="stat-trend text-warning"><i class="fas fa-info-circle"></i> Cần bổ sung lớp</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BIỂU ĐỒ: chỉ hiển thị khi có dữ liệu -->
+<div class="row g-4 mb-4" th:if="${khoiLuongList != null and !#lists.isEmpty(khoiLuongList)}">
+
+    <!-- Doughnut: tỉ lệ tình trạng -->
+    <div class="col-xl-4 col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-pie me-2 text-primary"></i>Tỉ lệ Tình trạng Giảng viên
+                </h6>
+            </div>
+            <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                <div style="position:relative;height:200px;width:200px;">
+                    <canvas id="dashPie"></canvas>
+                </div>
+                <!-- Legend -->
+                <div class="d-flex gap-3 mt-3 flex-wrap justify-content-center">
+                    <span class="d-flex align-items-center gap-1 small fw-semibold">
+                        <span style="width:12px;height:12px;border-radius:3px;background:#22c55e;display:inline-block;"></span>
+                        Đạt (<span th:text="${soGvDat ?: 0}">0</span>)
+                    </span>
+                    <span class="d-flex align-items-center gap-1 small fw-semibold">
+                        <span style="width:12px;height:12px;border-radius:3px;background:#ef4444;display:inline-block;"></span>
+                        Vượt (<span th:text="${soGvVuot ?: 0}">0</span>)
+                    </span>
+                    <span class="d-flex align-items-center gap-1 small fw-semibold">
+                        <span style="width:12px;height:12px;border-radius:3px;background:#f59e0b;display:inline-block;"></span>
+                        Thiếu (<span th:text="${soGvThieu ?: 0}">0</span>)
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bar: giờ chuẩn từng GV -->
+    <div class="col-xl-8 col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-bar me-2 text-success"></i>Giờ chuẩn Giảng viên so với Định mức
+                </h6>
+            </div>
+            <div class="card-body">
+                <div style="position:relative;height:250px;">
+                    <canvas id="dashBar"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Biểu đồ Đường: so sánh giờ chuẩn thực tế vs định mức -->
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2 text-info"></i>Biểu đồ Đường: Giờ chuẩn so với Định mức
+                </h6>
+            </div>
+            <div class="card-body">
+                <div style="position:relative;height:240px;">
+                    <canvas id="dashLine"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Biểu đồ Miền: Phân bổ giờ giảng dạy toàn khoa -->
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-area me-2 text-warning"></i>Biểu đồ Miền: Vùng phủ Giờ chuẩn Khoa
+                </h6>
+            </div>
+            <div class="card-body">
+                <div style="position:relative;height:240px;">
+                    <canvas id="dashArea"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Bảng khối lượng chi tiết -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title">
+            <i class="fas fa-chart-bar me-2 text-primary"></i>Thống kê Khối lượng Giảng dạy Giảng viên trong Khoa
+            <span class="badge bg-primary ms-2" th:if="${hocKyHienTai}"
+                  th:text="${hocKyHienTai.tenHocKy + ' - ' + hocKyHienTai.namHoc}"></span>
+        </h5>
+        <div class="d-flex gap-2">
+            <a th:href="@{/truongkhoa/phancong/matrix}" class="btn btn-primary btn-sm">
+                <i class="fas fa-plus me-1"></i>Phân công mới
+            </a>
+            <a th:href="@{/truongkhoa/baocao}" class="btn btn-outline-success btn-sm">
+                <i class="fas fa-file-excel me-1"></i>Chi tiết báo cáo
+            </a>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:60px">STT</th>
+                        <th>Mã GV</th>
+                        <th>Giảng viên</th>
+                        <th>Chức danh</th>
+                        <th class="text-center">Số lớp</th>
+                        <th>Tổng giờ chuẩn</th>
+                        <th>Định mức (Min - Max)</th>
+                        <th>NCKH (Thực / Đ.Mức)</th>
+                        <th>Tình trạng khối lượng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${khoiLuongList == null or #lists.isEmpty(khoiLuongList)}">
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
+                            <div class="fw-bold">Chưa có dữ liệu khối lượng trong học kỳ này</div>
+                        </td>
+                    </tr>
+                    <tr th:each="kl, idx : ${khoiLuongList}">
+                        <td class="text-muted fw-bold" th:text="${idx.count}"></td>
+                        <td><span class="badge bg-secondary" th:text="${kl.maNhanVien}">GV001</span></td>
+                        <td>
+                            <div class="avatar-chip">
+                                <div class="initials" th:text="${#strings.substring(kl.hoTen, #strings.length(kl.hoTen)-1, #strings.length(kl.hoTen))}">A</div>
+                                <div>
+                                    <div class="fw-bold text-dark" th:text="${kl.hoTen}">Lê Văn An</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border" th:text="${kl.tenChucDanh}">Giảng viên</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-info bg-opacity-10 text-info fw-bold" style="font-size:13px;" th:text="${kl.soLopDang}">3</span>
+                        </td>
+                        <td>
+                            <strong class="text-primary fs-6" th:text="${#numbers.formatDecimal(kl.tongGioChuan, 1, 1) + ' h'}">240.0 h</strong>
+                        </td>
+                        <td class="text-muted small">
+                            <span th:text="${#numbers.formatDecimal(kl.dinhMucMin,1,0) + ' – ' + #numbers.formatDecimal(kl.dinhMucMax,1,0) + ' h'}">200 - 600 h</span>
+                        </td>
+                        <td class="text-muted small">
+                            <span th:classappend="${kl.gioNckhThucTe < kl.gioNckhMin ? 'text-danger fw-bold' : 'text-success fw-bold'}"
+                                  th:text="${#numbers.formatDecimal(kl.gioNckhThucTe,1,1) + ' / ' + #numbers.formatDecimal(kl.gioNckhMin,1,0) + ' h'}">
+                            </span>
+                        </td>
+                        <td>
+                            <span th:if="${kl.trangThaiKhoiLuong == 'VUOT'}" class="badge status-cancelled">
+                                <i class="fas fa-arrow-up me-1"></i>Vượt định mức (+<span th:text="${#numbers.formatDecimal(kl.gioVuot,1,1)}"></span>h)
+                            </span>
+                            <span th:if="${kl.trangThaiKhoiLuong == 'THIEU'}" class="badge status-preparing">
+                                <i class="fas fa-arrow-down me-1"></i><span th:text="${kl.tenTrangThai}">Thiếu giờ</span>
+                            </span>
+                            <span th:if="${kl.trangThaiKhoiLuong == 'DAT'}" class="badge status-approved">
+                                <i class="fas fa-check me-1"></i>Đạt chuẩn (Dạy + NCKH)
+                            </span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Chart data từ Thymeleaf -->
+<script th:inline="javascript">
+/*<![CDATA[*/
+var dashData = [];
+/*[# th:each="kl : ${khoiLuongList}"]*/
+dashData.push({
+    ten: /*[[${kl.hoTen}]]*/ '',
+    gio: /*[[${kl.tongGioChuan}]]*/ 0,
+    min: /*[[${kl.dinhMucMin}]]*/ 0,
+    max: /*[[${kl.dinhMucMax}]]*/ 0,
+    tt:  /*[[${kl.trangThaiKhoiLuong}]]*/ ''
+});
+/*[/]*/
+var dDat   = /*[[${soGvDat   ?: 0}]]*/ 0;
+var dVuot  = /*[[${soGvVuot  ?: 0}]]*/ 0;
+var dThieu = /*[[${soGvThieu ?: 0}]]*/ 0;
+/*]]>*/
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+    if(!dashData || dashData.length === 0) return;
+
+    var labels = dashData.map(function(d){ return d.ten; });
+    var gioArr = dashData.map(function(d){ return d.gio; });
+    var minArr = dashData.map(function(d){ return d.min; });
+    var maxArr = dashData.map(function(d){ return d.max; });
+
+    // Common options for modern look
+    Chart.defaults.font.family = "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+    Chart.defaults.color = '#64748b';
+    var commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                titleFont: { size: 14, family: "'Inter', sans-serif" },
+                bodyFont: { size: 13, family: "'Inter', sans-serif" },
+                padding: 12,
+                cornerRadius: 8,
+                displayColors: true,
+                boxPadding: 4
+            },
+            legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, padding: 20 } }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                border: { display: false },
+                grid: { color: 'rgba(226, 232, 240, 0.6)', drawTicks: false },
+                ticks: { callback: function(v){return v+'h';}, padding: 10 }
+            },
+            x: {
+                border: { display: false },
+                grid: { display: false },
+                ticks: { maxRotation: 45, callback: function(val,idx){ var p=labels[idx].split(' '); return p[p.length-1]; }, padding: 10 }
+            }
+        },
+        interaction: { mode: 'index', intersect: false }
+    };
+
+    // --- PIE CHART ---
+    var ctxPie = document.getElementById('dashPie');
+    if(ctxPie) {
+        var pieCtx = ctxPie.getContext('2d');
+        var gradDat = pieCtx.createLinearGradient(0,0,0,200); gradDat.addColorStop(0,'#4ade80'); gradDat.addColorStop(1,'#16a34a');
+        var gradVuot = pieCtx.createLinearGradient(0,0,0,200); gradVuot.addColorStop(0,'#f87171'); gradVuot.addColorStop(1,'#dc2626');
+        var gradThieu = pieCtx.createLinearGradient(0,0,0,200); gradThieu.addColorStop(0,'#fbbf24'); gradThieu.addColorStop(1,'#d97706');
+
+        new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: ['Đạt chuẩn','Vượt định mức','Chưa đủ giờ'],
+                datasets: [{ 
+                    data:[dDat,dVuot,dThieu], 
+                    backgroundColor:[gradDat, gradVuot, gradThieu], 
+                    borderWidth: 4, 
+                    borderColor: '#ffffff',
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive:true, maintainAspectRatio:true, cutout:'72%',
+                plugins:{ legend:{display:false}, tooltip: commonOptions.plugins.tooltip }
+            }
+        });
+    }
+
+    // --- BAR CHART ---
+    var ctxBar = document.getElementById('dashBar');
+    if(ctxBar) {
+        var barCtx = ctxBar.getContext('2d');
+        var bGradDat = barCtx.createLinearGradient(0,0,0,250); bGradDat.addColorStop(0,'rgba(74, 222, 128, 1)'); bGradDat.addColorStop(1,'rgba(22, 163, 74, 0.7)');
+        var bGradVuot = barCtx.createLinearGradient(0,0,0,250); bGradVuot.addColorStop(0,'rgba(248, 113, 113, 1)'); bGradVuot.addColorStop(1,'rgba(220, 38, 38, 0.7)');
+        var bGradThieu = barCtx.createLinearGradient(0,0,0,250); bGradThieu.addColorStop(0,'rgba(251, 191, 36, 1)'); bGradThieu.addColorStop(1,'rgba(217, 119, 6, 0.7)');
+
+        var barColors = dashData.map(function(d){
+            if(d.tt==='VUOT') return bGradVuot;
+            if(d.tt==='THIEU') return bGradThieu;
+            return bGradDat;
+        });
+
+        new Chart(ctxBar, {
+            type:'bar',
+            data:{
+                labels:labels,
+                datasets:[
+                    { label:'Giờ chuẩn', data:gioArr, backgroundColor:barColors, borderRadius: 6, maxBarThickness: 35 },
+                    { label:'Min', data:minArr, type:'line', borderColor:'#f59e0b', borderDash:[5,5], backgroundColor:'transparent', pointRadius:0, tension:0.4, borderWidth: 2 },
+                    { label:'Max', data:maxArr, type:'line', borderColor:'#ef4444', borderDash:[5,5], backgroundColor:'transparent', pointRadius:0, tension:0.4, borderWidth: 2 }
+                ]
+            },
+            options: commonOptions
+        });
+    }
+
+    // --- LINE CHART ---
+    var ctxLine = document.getElementById('dashLine');
+    if(ctxLine) {
+        var lineCtx = ctxLine.getContext('2d');
+        var lineGrad = lineCtx.createLinearGradient(0,0,0,250); lineGrad.addColorStop(0,'#818cf8'); lineGrad.addColorStop(1,'#4f46e5');
+
+        new Chart(ctxLine, {
+            type:'line',
+            data:{
+                labels:labels,
+                datasets:[
+                    { label:'Giờ chuẩn thực tế', data:gioArr, borderColor:'#6366f1', backgroundColor:'transparent', pointBackgroundColor:'#ffffff', pointBorderColor:'#6366f1', pointBorderWidth:2, pointRadius:5, pointHoverRadius:7, tension:0.4, borderWidth: 3 },
+                    { label:'Định mức Min', data:minArr, borderColor:'rgba(245,158,11,0.6)', borderDash:[6,4], backgroundColor:'transparent', pointRadius:0, tension:0.4, borderWidth: 2 },
+                    { label:'Định mức Max', data:maxArr, borderColor:'rgba(239,68,68,0.6)', borderDash:[6,4], backgroundColor:'transparent', pointRadius:0, tension:0.4, borderWidth: 2 }
+                ]
+            },
+            options: commonOptions
+        });
+    }
+
+    // --- AREA CHART ---
+    var ctxArea = document.getElementById('dashArea');
+    if(ctxArea) {
+        var areaCtx = ctxArea.getContext('2d');
+        
+        var areaFill = areaCtx.createLinearGradient(0,0,0,240);
+        areaFill.addColorStop(0, 'rgba(14, 165, 233, 0.6)');
+        areaFill.addColorStop(1, 'rgba(14, 165, 233, 0.0)');
+
+        var minFill = areaCtx.createLinearGradient(0,0,0,240);
+        minFill.addColorStop(0, 'rgba(245, 158, 11, 0.4)');
+        minFill.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+
+        var maxFill = areaCtx.createLinearGradient(0,0,0,240);
+        maxFill.addColorStop(0, 'rgba(239, 68, 68, 0.4)');
+        maxFill.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+
+        // Deep copy common options to customize for Area Chart
+        var areaOptions = JSON.parse(JSON.stringify(commonOptions));
+        areaOptions.scales.x.grid.display = false;
+        areaOptions.scales.y.grid.display = false;
+        areaOptions.scales.y.border = { display: false };
+        areaOptions.scales.x.border = { display: false };
+        areaOptions.plugins.tooltip = commonOptions.plugins.tooltip; // functions don't serialize well
+
+        new Chart(ctxArea, {
+            type:'line',
+            data:{
+                labels:labels,
+                datasets:[
+                    { label:'Định mức Max', data:maxArr, borderColor:'rgba(239, 68, 68, 0.8)', borderDash:[4,4], backgroundColor:maxFill, fill:true, pointRadius:0, pointHoverRadius:0, tension:0.4, borderWidth: 1 },
+                    { label:'Định mức Min', data:minArr, borderColor:'rgba(245, 158, 11, 0.8)', borderDash:[4,4], backgroundColor:minFill, fill:true, pointRadius:0, pointHoverRadius:0, tension:0.4, borderWidth: 1 },
+                    { label:'Khối lượng thực tế', data:gioArr, borderColor:'#0ea5e9', backgroundColor:areaFill, fill:true, pointBackgroundColor:'#0ea5e9', pointBorderColor:'#ffffff', pointBorderWidth:3, pointRadius:0, pointHoverRadius:8, tension:0.4, borderWidth: 3 }
+                ]
+            },
+            options: areaOptions
+        });
+    }
+})();
+</script>
+
+</th:block>
+</th:block>
+</body>
+</html>

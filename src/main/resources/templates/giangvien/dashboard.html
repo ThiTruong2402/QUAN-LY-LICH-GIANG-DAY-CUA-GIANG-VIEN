@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:replace="layout/main :: layout('Trang chủ Giảng viên', ~{::main-content})">
+<th:block th:ref="main-content">
+
+<!-- Hero Profile Banner -->
+<div class="hero-banner">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <div class="hero-title">
+                <i class="fas fa-hand-wave me-2 text-warning"></i>Xin chào,
+                <span th:text="${currentUser?.hoTen}">Giảng viên</span>!
+            </div>
+            <div class="hero-subtitle">
+                Cổng thông tin giảng viên: Theo dõi tiến độ giảng dạy, thời khóa biểu và khối lượng giờ chuẩn quy đổi của bạn.
+            </div>
+            <div class="hero-tags">
+                <span class="hero-tag" th:if="${giangVien != null}">
+                    <i class="fas fa-id-card text-warning"></i> Mã NV: <strong th:text="${giangVien?.maNhanVien}">GV001</strong>
+                </span>
+                <span class="hero-tag" th:if="${giangVien != null}">
+                    <i class="fas fa-graduation-cap text-info"></i> <span th:text="${giangVien?.tenChucDanh}">Giảng viên</span>
+                </span>
+                <span class="hero-tag" th:if="${currentUser?.khoa}">
+                    <i class="fas fa-building text-primary"></i> <span th:text="${currentUser.khoa.tenKhoa}">Khoa CNTT</span>
+                </span>
+                <span class="hero-tag" th:if="${hocKyHienTai}">
+                    <i class="fas fa-calendar-alt text-success"></i> Học kỳ: <strong th:text="${hocKyHienTai.tenHocKy + ' - ' + hocKyHienTai.namHoc}"></strong>
+                </span>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a th:href="@{/giangvien/khoiluong}" class="btn btn-warning btn-sm fw-bold text-dark">
+                <i class="fas fa-chart-line me-1"></i>Xem khối lượng chi tiết
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Stat KPI cards -->
+<div class="row g-4 mb-4" th:if="${khoiLuong != null}">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-blue">
+            <div class="stat-icon"><i class="fas fa-clock"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${#numbers.formatDecimal(khoiLuong.tongGioChuan, 1, 1) + ' h'}">0 h</div>
+                <div class="stat-label">Tổng giờ chuẩn kỳ này</div>
+                <div class="stat-trend text-primary"><i class="fas fa-check"></i> Đã nhân hệ số lớp đông</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-green">
+            <div class="stat-icon"><i class="fas fa-chalkboard"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" th:text="${khoiLuong.soLopDang}">0</div>
+                <div class="stat-label">Lớp học phần đang dạy</div>
+                <div class="stat-trend text-success"><i class="fas fa-calendar-check"></i> Trong học kỳ</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-yellow">
+            <div class="stat-icon"><i class="fas fa-sliders-h"></i></div>
+            <div class="stat-info">
+                <div class="stat-value" style="font-size:20px;" th:text="${#numbers.formatDecimal(khoiLuong.dinhMucMin,1,0) + ' – ' + #numbers.formatDecimal(khoiLuong.dinhMucMax,1,0) + ' h'}">200-600h</div>
+                <div class="stat-label">Định mức theo chức danh</div>
+                <div class="stat-trend text-warning"><i class="fas fa-certificate"></i> Khung quy định</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div th:class="'stat-card ' + (${khoiLuong.trangThaiKhoiLuong == 'VUOT'} ? 'stat-red' : (${khoiLuong.trangThaiKhoiLuong == 'THIEU'} ? 'stat-yellow' : 'stat-green'))">
+            <div class="stat-icon">
+                <i th:if="${khoiLuong.trangThaiKhoiLuong == 'VUOT'}" class="fas fa-arrow-up text-danger"></i>
+                <i th:if="${khoiLuong.trangThaiKhoiLuong == 'THIEU'}" class="fas fa-arrow-down text-warning"></i>
+                <i th:if="${khoiLuong.trangThaiKhoiLuong == 'DAT'}" class="fas fa-check-circle text-success"></i>
+            </div>
+            <div class="stat-info">
+                <div class="stat-value" style="font-size:22px;">
+                    <span th:if="${khoiLuong.trangThaiKhoiLuong == 'VUOT'}" class="text-danger">Vượt định mức</span>
+                    <span th:if="${khoiLuong.trangThaiKhoiLuong == 'THIEU'}" class="text-warning" th:text="${khoiLuong.tenTrangThai}">Chưa đủ giờ</span>
+                    <span th:if="${khoiLuong.trangThaiKhoiLuong == 'DAT'}" class="text-success">Đạt chuẩn</span>
+                </div>
+                <div class="stat-label">Tình trạng khối lượng</div>
+                <div class="stat-trend">
+                    <span th:if="${khoiLuong.trangThaiKhoiLuong == 'VUOT'}" class="text-danger fw-bold">
+                        <i class="fas fa-arrow-up me-1"></i>+<span th:text="${#numbers.formatDecimal(khoiLuong.gioVuot,1,1)}"></span>h | NCKH đạt
+                    </span>
+                    <span th:if="${khoiLuong.trangThaiKhoiLuong == 'THIEU'}" class="text-warning fw-bold">
+                        <span th:if="${khoiLuong.gioThieu > 0}">-<span th:text="${#numbers.formatDecimal(khoiLuong.gioThieu,1,1)}"></span>h dạy </span>
+                        <span th:if="${khoiLuong.gioNckhThucTe < khoiLuong.gioNckhMin}">
+                            <i class="fas fa-info-circle me-1"></i>NCKH: <span th:text="${khoiLuong.gioNckhThucTe}"></span>/<span th:text="${khoiLuong.gioNckhMin}"></span>h
+                        </span>
+                    </span>
+                    <span th:if="${khoiLuong.trangThaiKhoiLuong == 'DAT'}" class="text-success fw-bold">
+                        <i class="fas fa-check me-1"></i>Hoàn thành Dạy & NCKH
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tiến độ hoàn thành định mức -->
+<div class="card mb-4" th:if="${khoiLuong != null}">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+                <span class="fw-bold text-dark"><i class="fas fa-tasks me-2 text-primary"></i>Tiến độ thực hiện định mức</span>
+                <span class="text-muted small ms-2">(Tối thiểu: <span th:text="${#numbers.formatDecimal(khoiLuong.dinhMucMin,1,0)}"></span>h - Tối đa: <span th:text="${#numbers.formatDecimal(khoiLuong.dinhMucMax,1,0)}"></span>h)</span>
+            </div>
+            <div class="fw-bold text-primary fs-6">
+                <span th:text="${#numbers.formatDecimal(khoiLuong.phanTramHoanThanh, 1, 0)}">0</span>% định mức tối thiểu
+            </div>
+        </div>
+        <div class="progress-bar-custom">
+            <div class="progress-bar-fill"
+                 th:style="'width: ' + ${#numbers.formatDecimal(khoiLuong.phanTramTienDoBar, 1, 0)} + '%; background: ' + (${khoiLuong.trangThaiKhoiLuong == 'VUOT'} ? '#ef4444' : (${khoiLuong.trangThaiKhoiLuong == 'THIEU'} ? '#f59e0b' : '#10b981')) + ';'">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trường hợp chưa có thông tin khối lượng/giảng viên -->
+<div class="card mb-4 border-0 shadow-sm" th:if="${khoiLuong == null}">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-user-clock fa-3x text-warning mb-3"></i>
+        <h5 class="fw-bold text-dark">Chưa có thông tin khối lượng giảng dạy</h5>
+        <p class="text-muted small">Tài khoản này chưa có hồ sơ giảng viên hoặc chưa được phân công giảng dạy trong học kỳ này.</p>
+    </div>
+</div>
+
+<!-- Thời khóa biểu giảng dạy trong tuần (Cards trực quan) -->
+<div class="card mb-4" th:if="${phanCongList != null and !#lists.isEmpty(phanCongList)}">
+    <div class="card-header bg-white">
+        <h5 class="card-title">
+            <i class="fas fa-calendar-week me-2 text-primary"></i>Lịch Giảng dạy trong tuần
+        </h5>
+        <span class="badge bg-light text-dark border"><span th:text="${phanCongList.size()}"></span> lớp học phần</span>
+    </div>
+    <div class="card-body">
+        <div class="schedule-grid">
+            <div class="schedule-card" th:each="pc : ${phanCongList}">
+                <div class="schedule-time">
+                    <span>
+                        <i class="fas fa-clock me-1"></i>
+                        <span th:text="${pc.lopHocPhan.tenThu != null ? pc.lopHocPhan.tenThu : 'Chưa xếp'}"></span>
+                        (Tiết <span th:text="${pc.lopHocPhan.tietBatDau}">1</span> - <span th:text="${pc.lopHocPhan.tietKetThuc}">3</span>)
+                    </span>
+                    <span th:if="${pc.trangThai == 'DA_DUYET'}" class="badge status-approved py-0" style="font-size:10.5px">Đã duyệt</span>
+                    <span th:if="${pc.trangThai == 'NHAP'}" class="badge status-preparing py-0" style="font-size:10.5px">Dự kiến</span>
+                </div>
+                <div class="schedule-course" th:text="${pc.lopHocPhan.monHoc.tenMon}">Lập trình Java</div>
+                <div class="small text-primary fw-semibold mb-2" th:text="${pc.lopHocPhan.tenLop}">Nhóm 1</div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <div class="schedule-room">
+                        <i class="fas fa-door-open text-secondary"></i>
+                        <span th:text="${pc.lopHocPhan.phong != null ? pc.lopHocPhan.phong : 'Chưa xếp phòng'}">A201</span>
+                    </div>
+                    <div class="small text-muted">
+                        <i class="fas fa-user-friends text-secondary me-1"></i><span th:text="${pc.lopHocPhan.siSo}">40</span> SV
+                    </div>
+                    <div class="badge bg-primary bg-opacity-10 text-primary fw-bold">
+                        <span th:text="${pc.gioChuanSnapshot != null ? #numbers.formatDecimal(pc.gioChuanSnapshot,1,1) + 'h' : '---'}"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bảng chi tiết các lớp kỳ này -->
+<div class="card">
+    <div class="card-header bg-white">
+        <h5 class="card-title"><i class="fas fa-list-check me-2 text-primary"></i>Danh sách Chi tiết các Lớp học phần được phân công</h5>
+        <a th:href="@{/giangvien/khoiluong}" class="btn btn-outline-primary btn-sm">
+            Chi tiết & Quy đổi <i class="fas fa-arrow-right ms-1"></i>
+        </a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:50px">STT</th>
+                        <th>Mã lớp</th>
+                        <th>Môn học</th>
+                        <th>Lịch học & Phòng</th>
+                        <th class="text-center">Sĩ số</th>
+                        <th class="text-center">Hệ số QĐ</th>
+                        <th class="text-end">Giờ chuẩn</th>
+                        <th class="text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${phanCongList == null or #lists.isEmpty(phanCongList)}">
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
+                            <div class="fw-bold">Bạn chưa được phân công lớp học phần nào trong học kỳ này</div>
+                        </td>
+                    </tr>
+                    <tr th:each="pc, idx : ${phanCongList}">
+                        <td class="text-muted fw-bold" th:text="${idx.count}"></td>
+                        <td><span class="badge bg-info text-white" style="font-size:13px;" th:text="${pc.lopHocPhan.maLop}">LTJ-01</span></td>
+                        <td>
+                            <div class="fw-bold text-dark fs-6" th:text="${pc.lopHocPhan.monHoc.tenMon}">Lập trình Java</div>
+                            <div class="small text-muted">
+                                <span th:text="${pc.lopHocPhan.tenLop}">Nhóm 1</span> |
+                                <span th:text="${pc.lopHocPhan.monHoc.soTinChi + ' tín chỉ — ' + pc.lopHocPhan.monHoc.soTiet + ' tiết'}"></span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold text-dark" th:text="${pc.lopHocPhan.lichHocString}">Thứ 2 (1-3) - A201</div>
+                        </td>
+                        <td class="text-center">
+                            <span class="fw-bold text-dark" th:text="${pc.lopHocPhan.siSo}">40</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-secondary"
+                                  th:text="${pc.heSoSnapshot != null ? '×' + #numbers.formatDecimal(pc.heSoSnapshot,1,2) : '×1.00'}"></span>
+                        </td>
+                        <td class="text-end">
+                            <strong class="text-primary fs-6"
+                                    th:text="${pc.gioChuanSnapshot != null ? #numbers.formatDecimal(pc.gioChuanSnapshot,1,1) + ' h' : '—'}"></strong>
+                        </td>
+                        <td class="text-center">
+                            <span th:if="${pc.trangThai == 'NHAP'}" class="badge status-preparing">Dự kiến</span>
+                            <span th:if="${pc.trangThai == 'DA_DUYET'}" class="badge status-approved"><i class="fas fa-check me-1"></i>Đã duyệt</span>
+                            <span th:if="${pc.trangThai == 'DA_HUY'}" class="badge status-cancelled">Đã hủy</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</th:block>
+</th:block>
+</body>
+</html>
